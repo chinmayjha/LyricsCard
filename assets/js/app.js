@@ -1,1761 +1,1673 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Pure High-DPI HTML5 Canvas 2D Rendering & Export Engine
- * 5 Templates · Auto Cover Palette Extractor · Film Grain · 1×/2×/3× Export
+ * LYRICSCARD — Studio Controller (Omni-Search, Lyrics Picker, Auto-Save, Export)
+ * Zero external JS libraries · Accessible · Offline PWA ready
  * ==========================================================================
  */
 
 (() => {
   "use strict";
 
-  window.LyricsCard = window.LyricsCard || {};
+  const { PRESETS, SEARCH, RENDERER } = window.LyricsCard;
+  const {
+    CONFIG,
+    TEMPLATES,
+    RATIOS,
+    FONTS,
+    PALETTES,
+    SAMPLES,
+    DEFAULT_STATE,
+    getRatioById,
+    cleanLyricsText,
+  } = PRESETS;
 
-  const { CONFIG, getRatioById, getFontById, pickReadableText } =
-    window.LyricsCard.PRESETS;
-
-  // Image cache & reusable procedural film-grain tile
-  const imageCache = new Map();
-  let grainTileCanvas = null;
+  const $ = (id) => document.getElementById(id);
 
   // ------------------------------------------------------------------------
-  // 1. COLOR MATH & PALETTE EXTRACTION FROM ALBUM COVER
+  // HELPERS
   // ------------------------------------------------------------------------
-  function clamp(v, min, max) {
-    return Math.min(max, Math.max(min, v));
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  function rgbToHex(r, g, b) {
-    const toHex = (n) =>
-      clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-  }
-
-  function hexToRgb(hex) {
-    const clean = String(hex || "#1e2430").replace("#", "");
-    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 30, g: 36, b: 48 };
-    return {
-      r: parseInt(clean.slice(0, 2), 16),
-      g: parseInt(clean.slice(2, 4), 16),
-      b: parseInt(clean.slice(4, 6), 16),
+  function debounce(fn, ms) {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), ms);
     };
   }
 
-  function hexAlpha(hex, alpha) {
-    const { r, g, b } = hexToRgb(hex);
-    return `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 1)})`;
+  function safeGetJson(key, fallback = null) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
   }
 
-  function shiftRgb(rgb, factor) {
-    return {
-      r: clamp(rgb.r * factor, 0, 255),
-      g: clamp(rgb.g * factor, 0, 255),
-      b: clamp(rgb.b * factor, 0, 255),
-    };
+  function safeSetJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  function mixRgb(a, b, t) {
-    return {
-      r: a.r + (b.r - a.r) * t,
-      g: a.g + (b.g - a.g) * t,
-      b: a.b + (b.b - a.b) * t,
-    };
-  }
-
-  function getSaturation(r, g, b) {
-    const max = Math.max(r, g, b) / 255;
-    const min = Math.min(r, g, b) / 255;
-    if (max === min) return 0;
-    const l = (max + min) / 2;
-    return (max - min) / (l > 0.5 ? 2 - max - min : max + min);
-  }
-
-  function getLuminance(hex) {
-    const { r, g, b } = hexToRgb(hex);
-    const lin = (c) => {
-      const s = c / 255;
-      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  }
-
-  function rgbDist(a, b) {
-    return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  function isEditableTarget(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return (
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      el.isContentEditable
+    );
   }
 
   /**
-   * Sample cover artwork pixels and generate 4 harmonious palettes.
+   * Compress local uploaded/pasted cover art to <= 800px square-friendly data URL
+   * so it stays sharp on 3× exports while remaining lightweight for localStorage.
    */
-  function extractPaletteFromImage(img) {
-    if (!img || !img.naturalWidth || img._tainted) return [];
-
-    try {
-      const size = 48;
-      const off = document.createElement("canvas");
-      off.width = size;
-      off.height = size;
-      const ctx = off.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, size, size);
-
-      const { data } = ctx.getImageData(0, 0, size, size);
-      const buckets = new Map();
-
-      for (let i = 0; i < data.length; i += 4) {
-        const a = data[i + 3];
-        if (a < 180) continue;
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-
-        const qr = Math.round(r / 24) * 24;
-        const qg = Math.round(g / 24) * 24;
-        const qb = Math.round(b / 24) * 24;
-        const key = `${qr},${qg},${qb}`;
-
-        let entry = buckets.get(key);
-        if (!entry) {
-          entry = { r: 0, g: 0, b: 0, count: 0 };
-          buckets.set(key, entry);
-        }
-        entry.r += r;
-        entry.g += g;
-        entry.b += b;
-        entry.count += 1;
-      }
-
-      const ranked = Array.from(buckets.values())
-        .map((e) => {
-          const r = e.r / e.count;
-          const g = e.g / e.count;
-          const b = e.b / e.count;
-          const sat = getSaturation(r, g, b);
-          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          // Favor balanced, non-muddy colors while keeping dominant presence
-          const midBonus = 1 - Math.abs(lum - 0.45);
-          const score = e.count * (0.65 + sat * 1.65) * (0.55 + midBonus * 0.7);
-          return { r, g, b, count: e.count, sat, lum, score };
-        })
-        .sort((a, b) => b.score - a.score);
-
-      if (!ranked.length) return [];
-
-      const dominant = ranked[0];
-      const secondary =
-        ranked.find((c) => rgbDist(c, dominant) > 58) ||
-        ranked[Math.min(1, ranked.length - 1)] ||
-        shiftRgb(dominant, 0.55);
-
-      const vibrant =
-        [...ranked].sort(
-          (a, b) => b.sat * Math.sqrt(b.count) - a.sat * Math.sqrt(a.count),
-        )[0] || dominant;
-
-      // 1. Deep Dominant (Rich streaming card tone)
-      const deep1 =
-        dominant.lum > 0.52
-          ? shiftRgb(dominant, 0.48)
-          : shiftRgb(dominant, 0.72);
-      const deep2 = shiftRgb(secondary, 0.36);
-      const deepHex1 = rgbToHex(deep1.r, deep1.g, deep1.b);
-      const deepHex2 = rgbToHex(deep2.r, deep2.g, deep2.b);
-
-      // 2. Vibrant Cover Gradient
-      const vib1 = vibrant.lum > 0.72 ? shiftRgb(vibrant, 0.75) : vibrant;
-      const vib2 = shiftRgb(dominant, 0.42);
-      const vibHex1 = rgbToHex(vib1.r, vib1.g, vib1.b);
-      const vibHex2 = rgbToHex(vib2.r, vib2.g, vib2.b);
-
-      // 3. Muted Dark Editorial
-      const dark1 = mixRgb(dominant, { r: 16, g: 18, b: 24 }, 0.62);
-      const dark2 = mixRgb(secondary, { r: 9, g: 11, b: 15 }, 0.76);
-      const darkHex1 = rgbToHex(dark1.r, dark1.g, dark1.b);
-      const darkHex2 = rgbToHex(dark2.r, dark2.g, dark2.b);
-
-      // 4. Soft Tinted Paper (Light card variant)
-      const soft1 = mixRgb(dominant, { r: 246, g: 243, b: 238 }, 0.78);
-      const soft2 = mixRgb(secondary, { r: 230, g: 224, b: 214 }, 0.74);
-      const softHex1 = rgbToHex(soft1.r, soft1.g, soft1.b);
-      const softHex2 = rgbToHex(soft2.r, soft2.g, soft2.b);
-
-      return [
-        {
-          id: "cover-deep",
-          name: "Cover Deep",
-          bgColor: deepHex1,
-          bgColor2: deepHex2,
-          textColor: pickReadableText(deepHex1),
-        },
-        {
-          id: "cover-vibrant",
-          name: "Cover Vibrant",
-          bgColor: vibHex1,
-          bgColor2: vibHex2,
-          textColor: pickReadableText(vibHex1),
-        },
-        {
-          id: "cover-midnight",
-          name: "Cover Studio Dark",
-          bgColor: darkHex1,
-          bgColor2: darkHex2,
-          textColor: "#f8fafc",
-        },
-        {
-          id: "cover-soft",
-          name: "Cover Soft Light",
-          bgColor: softHex1,
-          bgColor2: softHex2,
-          textColor: pickReadableText(softHex1),
-        },
-      ];
-    } catch {
-      return [];
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // 2. SAFE CORS IMAGE LOADER
-  // ------------------------------------------------------------------------
-  function loadCoverImage(src) {
-    const clean = String(src || "").trim();
-    if (!clean) return Promise.resolve(null);
-
-    if (imageCache.has(clean)) {
-      return Promise.resolve(imageCache.get(clean));
-    }
-
-    const isLocalData = clean.startsWith("data:") || clean.startsWith("blob:");
-
-    return new Promise((resolve) => {
-      const attempt = (withCors) => {
+  function fileToResizedDataUrl(file, maxEdge = 800) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read file"));
+      reader.onload = () => {
+        const rawUrl = reader.result;
         const img = new Image();
-        img.decoding = "async";
-        if (withCors && !isLocalData) {
-          img.crossOrigin = "anonymous";
-        }
-
         img.onload = () => {
-          img._tainted = !withCors && !isLocalData;
-          // Bound cache size cleanly
-          if (imageCache.size > 24) {
-            const firstKey = imageCache.keys().next().value;
-            imageCache.delete(firstKey);
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            resolve(rawUrl);
+            return;
           }
-          imageCache.set(clean, img);
-          resolve(img);
-        };
-
-        img.onerror = () => {
-          if (withCors && !isLocalData) {
-            // Retry without CORS so preview still shows even if remote host blocks CORS
-            attempt(false);
-          } else {
-            resolve(null);
+          const scale = Math.min(1, maxEdge / Math.max(w, h));
+          const tw = Math.max(1, Math.round(w * scale));
+          const th = Math.max(1, Math.round(h * scale));
+          const off = document.createElement("canvas");
+          off.width = tw;
+          off.height = th;
+          const ctx = off.getContext("2d");
+          ctx.drawImage(img, 0, 0, tw, th);
+          try {
+            resolve(off.toDataURL("image/jpeg", 0.9));
+          } catch {
+            resolve(rawUrl);
           }
         };
-
-        img.src = clean;
+        img.onerror = () => resolve(rawUrl);
+        img.src = rawUrl;
       };
-
-      attempt(true);
+      reader.readAsDataURL(file);
     });
   }
 
   // ------------------------------------------------------------------------
-  // 3. CANVAS PRIMITIVES (ROUNDED RECT, COVER CROP, FILM GRAIN, BLUR)
+  // STUDIO CONTROLLER
   // ------------------------------------------------------------------------
-  function roundRectPath(ctx, x, y, w, h, r) {
-    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
-  }
+  class LyricsCardApp {
+    constructor() {
+      this.state = this.loadState();
+      this.workspace = this.loadWorkspaceTheme();
 
-  function drawCoverFit(ctx, img, x, y, w, h, radius = 0) {
-    ctx.save();
-    if (radius > 0) {
-      roundRectPath(ctx, x, y, w, h, radius);
-      ctx.clip();
-    } else {
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-    }
+      // Runtime state
+      this.coverImg = null;
+      this.coverLoadToken = 0;
+      this.extractedPalettes = [];
+      this.sampleIndex = 0;
+      this.renderQueued = false;
+      this.exporting = false;
 
-    const iw = img.naturalWidth || img.width || 1;
-    const ih = img.naturalHeight || img.height || 1;
-    const scale = Math.max(w / iw, h / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const dx = x + (w - dw) / 2;
-    const dy = y + (h - dh) / 2;
+      // Search & LRCLIB state
+      this.searchToken = 0;
+      this.searchResults = [];
+      this.highlightedIndex = -1;
+      this.pickerLines = [];
+      this.pickedIndices = new Set();
 
-    ctx.drawImage(img, dx, dy, dw, dh);
-    ctx.restore();
-  }
+      // UI modals & install
+      this.activeModal = null;
+      this.modalTrigger = null;
+      this.deferredInstallPrompt = null;
+      this.resetArmed = false;
+      this.resetTimer = null;
 
-  function getGrainTile() {
-    if (grainTileCanvas) return grainTileCanvas;
-    const size = 160;
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const gctx = c.getContext("2d");
-    const imgData = gctx.createImageData(size, size);
-    const d = imgData.data;
+      this.cacheDom();
+      this.buildStaticGrids();
+      this.applyWorkspaceTheme();
+      this.syncControlsFromState();
+      this.bindEvents();
+      this.setupPwa();
 
-    for (let i = 0; i < d.length; i += 4) {
-      const v = Math.floor(Math.random() * 255);
-      d[i] = v;
-      d[i + 1] = v;
-      d[i + 2] = v;
-      d[i + 3] = 255;
-    }
-    gctx.putImageData(imgData, 0, 0);
-    grainTileCanvas = c;
-    return grainTileCanvas;
-  }
+      // Load initial cover artwork & render once fonts are ready
+      this.loadActiveCover({ autoApplyPalette: false });
 
-  function drawGrain(ctx, x, y, w, h, radius, grainPct) {
-    const amount = Number(grainPct) || 0;
-    if (amount <= 0) return;
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, radius);
-    ctx.clip();
-    const pattern = ctx.createPattern(getGrainTile(), "repeat");
-    if (pattern) {
-      ctx.globalAlpha = clamp((amount / 100) * 0.24, 0, 0.16);
-      ctx.fillStyle = pattern;
-      ctx.fillRect(x, y, w, h);
-    }
-    ctx.restore();
-  }
-
-  function drawBackdrop(
-    ctx,
-    state,
-    img,
-    x,
-    y,
-    w,
-    h,
-    radius,
-    forceBlur = false,
-  ) {
-    ctx.save();
-    roundRectPath(ctx, x, y, w, h, radius);
-    ctx.clip();
-
-    const mode = forceBlur ? "blur" : state.bgMode;
-
-    if (mode === "blur" && img) {
-      // Base color under blur so edges never leak transparency
-      ctx.fillStyle = state.bgColor;
-      ctx.fillRect(x, y, w, h);
-
-      const blurPx = clamp(Number(state.blur) || 42, 6, 96);
-      const overscan = Math.max(blurPx * 1.5, Math.max(w, h) * 0.08);
-      ctx.save();
-      if ("filter" in ctx) {
-        ctx.filter = `blur(${blurPx}px) saturate(1.22)`;
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => this.scheduleRender());
       }
-      drawCoverFit(
-        ctx,
-        img,
-        x - overscan,
-        y - overscan,
-        w + overscan * 2,
-        h + overscan * 2,
-        0,
-      );
-      ctx.restore();
-
-      // Adaptive scrim ensuring legible typography over bright or busy artwork
-      const textLum = getLuminance(state.textColor);
-      const scrimColor =
-        textLum > 0.45 ? "rgba(8, 10, 14, 0.42)" : "rgba(250, 248, 244, 0.46)";
-      ctx.fillStyle = scrimColor;
-      ctx.fillRect(x, y, w, h);
-    } else if (mode === "solid") {
-      ctx.fillStyle = state.bgColor;
-      ctx.fillRect(x, y, w, h);
-    } else {
-      // Rich diagonal editorial gradient + subtle ambient bloom
-      const grad = ctx.createLinearGradient(x, y, x + w * 0.9, y + h);
-      grad.addColorStop(0, state.bgColor);
-      grad.addColorStop(1, state.bgColor2 || state.bgColor);
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, y, w, h);
-
-      const bloom = ctx.createRadialGradient(
-        x + w * 0.18,
-        y + h * 0.14,
-        0,
-        x + w * 0.18,
-        y + h * 0.14,
-        Math.max(w, h) * 0.72,
-      );
-      bloom.addColorStop(0, "rgba(255, 255, 255, 0.08)");
-      bloom.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = bloom;
-      ctx.fillRect(x, y, w, h);
     }
 
-    ctx.restore();
-  }
+    // ----------------------------------------------------------------------
+    // 1. PERSISTENCE
+    // ----------------------------------------------------------------------
+    loadWorkspaceTheme() {
+      try {
+        return localStorage.getItem(CONFIG.workspaceStorageKey) === "light"
+          ? "light"
+          : "dark";
+      } catch {
+        return "dark";
+      }
+    }
 
-  // ------------------------------------------------------------------------
-  // 4. TYPOGRAPHY & MULTI-LINE TEXT WRAPPING (WITH SPOTLIGHT SUPPORT)
-  // ------------------------------------------------------------------------
-  function makeFontString(
-    fontObj,
-    sizePx,
-    weightOverride = null,
-    italicOverride = null,
-  ) {
-    const italic = italicOverride !== null ? italicOverride : fontObj.italic;
-    const weight = weightOverride !== null ? weightOverride : fontObj.weight;
-    return `${italic ? "italic " : ""}${weight} ${Math.round(sizePx)}px ${fontObj.family}`;
-  }
+    loadState() {
+      const saved = safeGetJson(CONFIG.stateStorageKey);
+      if (!saved || typeof saved !== "object") {
+        return {
+          ...DEFAULT_STATE,
+          spotlightLines: [...DEFAULT_STATE.spotlightLines],
+        };
+      }
+      const merged = { ...DEFAULT_STATE, ...saved };
+      merged.spotlightLines = Array.isArray(saved.spotlightLines)
+        ? saved.spotlightLines.filter((n) => Number.isInteger(n) && n >= 0)
+        : [];
+      return merged;
+    }
 
-  function wrapLyrics(ctx, rawText, maxWidth, fontObj, fontSize, spotlightSet) {
-    const safeText =
-      String(rawText || "").trim() || "Your favorite lyric goes here…";
-    const paragraphs = safeText.replace(/\r\n?/g, "\n").split("\n");
-    const hasSpotlight = spotlightSet && spotlightSet.size > 0;
+    persistState() {
+      // Save full state; if cover data URL exceeds localStorage quota, save without inline cover
+      if (safeSetJson(CONFIG.stateStorageKey, this.state)) return;
+      const slim = { ...this.state, coverSrc: DEFAULT_STATE.coverSrc };
+      safeSetJson(CONFIG.stateStorageKey, slim);
+    }
 
-    ctx.font = makeFontString(fontObj, fontSize);
-    const wrapped = [];
+    // ----------------------------------------------------------------------
+    // 2. DOM CACHE
+    // ----------------------------------------------------------------------
+    cacheDom() {
+      this.dom = {
+        root: document.documentElement,
+        themeColorMeta: $("themeColorMeta"),
 
-    paragraphs.forEach((para, paraIdx) => {
-      const trimmed = para.trim();
-      if (!trimmed) {
-        wrapped.push({ text: "", isBlank: true, spotlit: false, paraIdx });
+        // Topbar & Omni-Search
+        omniWrap: $("omniWrap"),
+        omniInput: $("omniInput"),
+        omniSpinner: $("omniSpinner"),
+        omniClearBtn: $("omniClearBtn"),
+        searchDropdown: $("searchDropdown"),
+        searchStatusText: $("searchStatusText"),
+        searchResultsList: $("searchResultsList"),
+
+        workspaceThemeBtn: $("workspaceThemeBtn"),
+        wsIconSun: $("wsIconSun"),
+        wsIconMoon: $("wsIconMoon"),
+        helpBtn: $("helpBtn"),
+        copyBtn: $("copyBtn"),
+        shareBtn: $("shareBtn"),
+        downloadBtn: $("downloadBtn"),
+        downloadBtnText: $("downloadBtnText"),
+
+        // Inspector Tabs
+        tabBtns: Array.from(document.querySelectorAll(".tab-btn[data-tab]")),
+        tabPanels: {
+          content: $("tab-content"),
+          style: $("tab-style"),
+          layout: $("tab-layout"),
+        },
+
+        // Tab 1: Content
+        lyricsPickerBox: $("lyricsPickerBox"),
+        lyricsPickerTitle: $("lyricsPickerTitle"),
+        closeLyricsPickerBtn: $("closeLyricsPickerBtn"),
+        lyricsPickerList: $("lyricsPickerList"),
+        lyricsPickerCount: $("lyricsPickerCount"),
+        clearPickedLinesBtn: $("clearPickedLinesBtn"),
+
+        fetchLyricsBtn: $("fetchLyricsBtn"),
+        songInput: $("songInput"),
+        artistInput: $("artistInput"),
+        albumInput: $("albumInput"),
+        coverThumb: $("coverThumb"),
+        uploadCoverBtn: $("uploadCoverBtn"),
+        removeCoverBtn: $("removeCoverBtn"),
+        coverFileInput: $("coverFileInput"),
+        coverUrlInput: $("coverUrlInput"),
+        cleanLyricsBtn: $("cleanLyricsBtn"),
+        sampleCardBtn: $("sampleCardBtn"),
+        lyricsInput: $("lyricsInput"),
+        spotlightSection: $("spotlightSection"),
+        clearSpotlightBtn: $("clearSpotlightBtn"),
+        spotlightList: $("spotlightList"),
+
+        // Tab 2: Style
+        templateGrid: $("templateGrid"),
+        bgModeBtns: Array.from(document.querySelectorAll("[data-bg-mode]")),
+        extractedPaletteBlock: $("extractedPaletteBlock"),
+        autoMatchCoverBtn: $("autoMatchCoverBtn"),
+        extractedSwatches: $("extractedSwatches"),
+        presetSwatches: $("presetSwatches"),
+        bgColorInput: $("bgColorInput"),
+        bgColor2Input: $("bgColor2Input"),
+        textColorInput: $("textColorInput"),
+        fontGrid: $("fontGrid"),
+        alignBtns: Array.from(document.querySelectorAll("[data-align]")),
+        fontSizeRange: $("fontSizeRange"),
+        fontSizeVal: $("fontSizeVal"),
+        lineHeightRange: $("lineHeightRange"),
+        lineHeightVal: $("lineHeightVal"),
+
+        // Tab 3: Layout & Export
+        ratioGrid: $("ratioGrid"),
+        paddingRange: $("paddingRange"),
+        paddingVal: $("paddingVal"),
+        radiusRange: $("radiusRange"),
+        radiusVal: $("radiusVal"),
+        blurSliderField: $("blurSliderField"),
+        blurRange: $("blurRange"),
+        blurVal: $("blurVal"),
+        grainRange: $("grainRange"),
+        grainVal: $("grainVal"),
+        toggleCover: $("toggleCover"),
+        togglePlayerBar: $("togglePlayerBar"),
+        toggleQuotes: $("toggleQuotes"),
+        toggleOuterFrame: $("toggleOuterFrame"),
+        creditModeBtns: Array.from(
+          document.querySelectorAll("[data-credit-mode]"),
+        ),
+        customCreditField: $("customCreditField"),
+        customCreditInput: $("customCreditInput"),
+        exportFormatBtns: Array.from(
+          document.querySelectorAll("[data-export-format]"),
+        ),
+        exportScaleBtns: Array.from(
+          document.querySelectorAll("[data-export-scale]"),
+        ),
+        resetCardBtn: $("resetCardBtn"),
+        installAppBtn: $("installAppBtn"),
+
+        // Stage
+        stageArea: $("stageArea"),
+        cardCanvas: $("cardCanvas"),
+        dimBadge: $("dimBadge"),
+        stageAutoColorBtn: $("stageAutoColorBtn"),
+        stageShuffleBtn: $("stageShuffleBtn"),
+
+        // Modal & Toast
+        backdrop: $("backdrop"),
+        helpModal: $("helpModal"),
+        toastRegion: $("toastRegion"),
+        srAnnouncer: $("srAnnouncer"),
+      };
+    }
+
+    // ----------------------------------------------------------------------
+    // 3. BUILD DYNAMIC INSPECTOR GRIDS (TEMPLATES, PALETTES, FONTS, RATIOS)
+    // ----------------------------------------------------------------------
+    buildStaticGrids() {
+      // 5 Card Templates
+      if (this.dom.templateGrid) {
+        this.dom.templateGrid.innerHTML = TEMPLATES.map(
+          (tpl) => `
+          <button type="button" class="template-card" role="radio" aria-checked="false" data-template="${tpl.id}" title="${escapeHtml(tpl.desc)}">
+            <span class="template-thumb">${tpl.thumbSvg}</span>
+            <span>${escapeHtml(tpl.name)}</span>
+          </button>
+        `,
+        ).join("");
+      }
+
+      // 10 Curated Color Presets
+      if (this.dom.presetSwatches) {
+        this.dom.presetSwatches.innerHTML = PALETTES.map(
+          (pal) => `
+          <button
+            type="button"
+            class="swatch-btn"
+            data-preset-palette="${pal.id}"
+            title="${escapeHtml(pal.name)}"
+            aria-label="${escapeHtml(pal.name)} color palette"
+            style="background: linear-gradient(135deg, ${pal.bgColor}, ${pal.bgColor2});"
+          ></button>
+        `,
+        ).join("");
+      }
+
+      // 6 Typography Pairings (including Devanagari)
+      if (this.dom.fontGrid) {
+        this.dom.fontGrid.innerHTML = FONTS.map(
+          (f) => `
+          <button type="button" class="font-card" role="radio" aria-checked="false" data-font="${f.id}">
+            <span class="font-card-sample" style="font-family:${escapeHtml(f.family)}; font-style:${f.italic ? "italic" : "normal"};">${escapeHtml(f.sample)}</span>
+            <span class="font-card-meta">${escapeHtml(f.name)}</span>
+          </button>
+        `,
+        ).join("");
+      }
+
+      // 5 Social Aspect Ratios
+      if (this.dom.ratioGrid) {
+        this.dom.ratioGrid.innerHTML = RATIOS.map(
+          (r) => `
+          <button type="button" class="ratio-btn" role="radio" aria-checked="false" data-ratio="${r.id}">
+            <span class="ratio-glyph" style="width:${r.glyphW}px; height:${r.glyphH}px;" aria-hidden="true"></span>
+            <span class="ratio-title">${escapeHtml(r.label)}</span>
+            <span class="ratio-sub">${escapeHtml(r.sub)}</span>
+          </button>
+        `,
+        ).join("");
+      }
+    }
+
+    // ----------------------------------------------------------------------
+    // 4. WORKSPACE THEME & CONTROL SYNC
+    // ----------------------------------------------------------------------
+    applyWorkspaceTheme() {
+      const isLight = this.workspace === "light";
+      this.dom.root.setAttribute("data-workspace", isLight ? "light" : "dark");
+      this.dom.themeColorMeta?.setAttribute(
+        "content",
+        isLight ? "#f4f3ef" : "#0d0e11",
+      );
+
+      if (this.dom.wsIconSun) this.dom.wsIconSun.hidden = isLight;
+      if (this.dom.wsIconMoon) this.dom.wsIconMoon.hidden = !isLight;
+
+      try {
+        localStorage.setItem(CONFIG.workspaceStorageKey, this.workspace);
+      } catch {}
+    }
+
+    syncControlsFromState() {
+      const s = this.state;
+
+      // Content fields
+      if (this.dom.songInput) this.dom.songInput.value = s.song || "";
+      if (this.dom.artistInput) this.dom.artistInput.value = s.artist || "";
+      if (this.dom.albumInput) this.dom.albumInput.value = s.album || "";
+      if (this.dom.lyricsInput) this.dom.lyricsInput.value = s.lyrics || "";
+      if (this.dom.coverUrlInput)
+        this.dom.coverUrlInput.value = s.coverUrl || "";
+      this.syncCoverThumb();
+      this.renderSpotlightList();
+
+      // Template cards
+      this.dom.templateGrid
+        ?.querySelectorAll("[data-template]")
+        .forEach((btn) => {
+          const active = btn.dataset.template === s.template;
+          btn.classList.toggle("is-active", active);
+          btn.setAttribute("aria-checked", String(active));
+        });
+
+      // Background mode
+      this.dom.bgModeBtns.forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.bgMode === s.bgMode);
+      });
+      if (this.dom.blurSliderField) {
+        this.dom.blurSliderField.hidden =
+          s.bgMode !== "blur" && s.template !== "glass";
+      }
+
+      // Colors & swatch selection
+      if (this.dom.bgColorInput) this.dom.bgColorInput.value = s.bgColor;
+      if (this.dom.bgColor2Input) this.dom.bgColor2Input.value = s.bgColor2;
+      if (this.dom.textColorInput) this.dom.textColorInput.value = s.textColor;
+      this.syncActiveSwatches();
+
+      // Fonts
+      this.dom.fontGrid?.querySelectorAll("[data-font]").forEach((btn) => {
+        const active = btn.dataset.font === s.fontId;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-checked", String(active));
+      });
+
+      // Alignment
+      this.dom.alignBtns.forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.align === s.align);
+      });
+
+      // Sliders
+      if (this.dom.fontSizeRange)
+        this.dom.fontSizeRange.value = String(s.fontSize);
+      if (this.dom.fontSizeVal)
+        this.dom.fontSizeVal.textContent = `${s.fontSize}px`;
+      if (this.dom.lineHeightRange)
+        this.dom.lineHeightRange.value = String(s.lineHeight);
+      if (this.dom.lineHeightVal)
+        this.dom.lineHeightVal.textContent = `${Number(s.lineHeight).toFixed(2)}×`;
+
+      // Ratios
+      this.dom.ratioGrid?.querySelectorAll("[data-ratio]").forEach((btn) => {
+        const active = btn.dataset.ratio === s.ratio;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-checked", String(active));
+      });
+
+      // Layout sliders
+      if (this.dom.paddingRange)
+        this.dom.paddingRange.value = String(s.padding);
+      if (this.dom.paddingVal)
+        this.dom.paddingVal.textContent = `${s.padding}px`;
+      if (this.dom.radiusRange) this.dom.radiusRange.value = String(s.radius);
+      if (this.dom.radiusVal) this.dom.radiusVal.textContent = `${s.radius}px`;
+      if (this.dom.blurRange) this.dom.blurRange.value = String(s.blur);
+      if (this.dom.blurVal) this.dom.blurVal.textContent = `${s.blur}px`;
+      if (this.dom.grainRange) this.dom.grainRange.value = String(s.grain);
+      if (this.dom.grainVal) this.dom.grainVal.textContent = `${s.grain}%`;
+
+      // Element switches
+      if (this.dom.toggleCover)
+        this.dom.toggleCover.checked = Boolean(s.showCover);
+      if (this.dom.togglePlayerBar)
+        this.dom.togglePlayerBar.checked = Boolean(s.showPlayerBar);
+      if (this.dom.toggleQuotes)
+        this.dom.toggleQuotes.checked = Boolean(s.showQuotes);
+      if (this.dom.toggleOuterFrame)
+        this.dom.toggleOuterFrame.checked = Boolean(s.showOuterFrame);
+
+      // Footer credit
+      this.dom.creditModeBtns.forEach((btn) => {
+        btn.classList.toggle(
+          "is-active",
+          btn.dataset.creditMode === s.creditMode,
+        );
+      });
+      if (this.dom.customCreditField) {
+        this.dom.customCreditField.hidden = s.creditMode !== "custom";
+      }
+      if (this.dom.customCreditInput) {
+        this.dom.customCreditInput.value = s.customCredit || "";
+      }
+
+      // Export controls
+      this.dom.exportFormatBtns.forEach((btn) => {
+        btn.classList.toggle(
+          "is-active",
+          btn.dataset.exportFormat === s.exportFormat,
+        );
+      });
+      this.dom.exportScaleBtns.forEach((btn) => {
+        btn.classList.toggle(
+          "is-active",
+          Number(btn.dataset.exportScale) === Number(s.exportScale),
+        );
+      });
+    }
+
+    syncCoverThumb() {
+      if (!this.dom.coverThumb) return;
+      if (this.state.coverSrc) {
+        this.dom.coverThumb.src = this.state.coverSrc;
+        this.dom.coverThumb.style.opacity = "1";
+      } else {
+        this.dom.coverThumb.removeAttribute("src");
+        this.dom.coverThumb.style.opacity = "0.25";
+      }
+    }
+
+    syncActiveSwatches() {
+      const bg1 = String(this.state.bgColor || "").toLowerCase();
+      const bg2 = String(this.state.bgColor2 || "").toLowerCase();
+
+      this.dom.presetSwatches
+        ?.querySelectorAll("[data-preset-palette]")
+        .forEach((btn) => {
+          const pal = PALETTES.find((p) => p.id === btn.dataset.presetPalette);
+          const match =
+            pal &&
+            pal.bgColor.toLowerCase() === bg1 &&
+            pal.bgColor2.toLowerCase() === bg2;
+          btn.classList.toggle("is-active", Boolean(match));
+        });
+
+      this.dom.extractedSwatches
+        ?.querySelectorAll("[data-extracted-idx]")
+        .forEach((btn) => {
+          const pal = this.extractedPalettes[Number(btn.dataset.extractedIdx)];
+          const match =
+            pal &&
+            pal.bgColor.toLowerCase() === bg1 &&
+            pal.bgColor2.toLowerCase() === bg2;
+          btn.classList.toggle("is-active", Boolean(match));
+        });
+    }
+
+    // ----------------------------------------------------------------------
+    // 5. COVER IMAGE LOADING & AUTO COLOR EXTRACTION
+    // ----------------------------------------------------------------------
+    async loadActiveCover({ autoApplyPalette = false } = {}) {
+      const token = ++this.coverLoadToken;
+      this.syncCoverThumb();
+
+      if (!this.state.coverSrc) {
+        this.coverImg = null;
+        this.extractedPalettes = [];
+        this.renderExtractedSwatches();
+        this.scheduleRender();
         return;
       }
 
-      const isSpotlit = hasSpotlight ? spotlightSet.has(paraIdx) : true;
-      const words = trimmed.split(/\s+/);
-      let current = "";
+      const img = await RENDERER.loadCoverImage(this.state.coverSrc);
+      if (token !== this.coverLoadToken) return;
 
-      const flush = () => {
-        if (current) {
-          wrapped.push({
-            text: current,
-            isBlank: false,
-            spotlit: isSpotlit,
-            paraIdx,
-          });
-          current = "";
+      this.coverImg = img;
+      if (img && !img._tainted) {
+        this.extractedPalettes = RENDERER.extractPaletteFromImage(img);
+        this.renderExtractedSwatches();
+
+        if (autoApplyPalette && this.extractedPalettes.length) {
+          this.applyPalette(this.extractedPalettes[0]);
         }
+      } else {
+        this.extractedPalettes = [];
+        this.renderExtractedSwatches();
+        if (img && img._tainted) {
+          this.toast(
+            "Remote cover loaded (drag/drop or upload for color match & PNG export).",
+          );
+        }
+      }
+
+      this.scheduleRender();
+    }
+
+    renderExtractedSwatches() {
+      if (!this.dom.extractedPaletteBlock || !this.dom.extractedSwatches)
+        return;
+
+      if (!this.extractedPalettes.length) {
+        this.dom.extractedPaletteBlock.hidden = true;
+        this.dom.extractedSwatches.innerHTML = "";
+        return;
+      }
+
+      this.dom.extractedPaletteBlock.hidden = false;
+      this.dom.extractedSwatches.innerHTML = this.extractedPalettes
+        .map(
+          (pal, idx) => `
+          <button
+            type="button"
+            class="swatch-btn"
+            data-extracted-idx="${idx}"
+            title="${escapeHtml(pal.name)}"
+            aria-label="${escapeHtml(pal.name)}"
+            style="background: linear-gradient(135deg, ${pal.bgColor}, ${pal.bgColor2});"
+          ></button>
+        `,
+        )
+        .join("");
+
+      this.syncActiveSwatches();
+    }
+
+    applyPalette(pal) {
+      if (!pal) return;
+      this.state.bgColor = pal.bgColor;
+      this.state.bgColor2 = pal.bgColor2;
+      this.state.textColor = pal.textColor;
+
+      if (this.dom.bgColorInput) this.dom.bgColorInput.value = pal.bgColor;
+      if (this.dom.bgColor2Input) this.dom.bgColor2Input.value = pal.bgColor2;
+      if (this.dom.textColorInput)
+        this.dom.textColorInput.value = pal.textColor;
+
+      this.syncActiveSwatches();
+      this.commitChange();
+    }
+
+    async importCoverFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        this.toast("Please choose a valid image file (PNG, JPG, WebP).");
+        return;
+      }
+      try {
+        const dataUrl = await fileToResizedDataUrl(file, 800);
+        this.state.coverSrc = dataUrl;
+        this.state.coverUrl = "";
+        this.state.showCover = true;
+        if (this.dom.coverUrlInput) this.dom.coverUrlInput.value = "";
+        if (this.dom.toggleCover) this.dom.toggleCover.checked = true;
+
+        await this.loadActiveCover({ autoApplyPalette: true });
+        this.persistState();
+        this.toast("Cover updated & palette matched.");
+      } catch {
+        this.toast("Could not load that image.");
+      }
+    }
+
+    // ----------------------------------------------------------------------
+    // 6. OMNI-SEARCH, PLATFORM LINK DROP & LRCLIB LYRICS PICKER
+    // ----------------------------------------------------------------------
+    setSearchLoading(loading) {
+      if (this.dom.omniSpinner) this.dom.omniSpinner.hidden = !loading;
+    }
+
+    openSearchDropdown() {
+      if (!this.dom.searchDropdown) return;
+      this.dom.searchDropdown.hidden = false;
+      this.dom.omniInput?.setAttribute("aria-expanded", "true");
+    }
+
+    closeSearchDropdown() {
+      if (!this.dom.searchDropdown) return;
+      this.dom.searchDropdown.hidden = true;
+      this.dom.omniInput?.setAttribute("aria-expanded", "false");
+      this.highlightedIndex = -1;
+    }
+
+    async runOmniSearch(rawInput) {
+      const query = String(rawInput || "").trim();
+      if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = !query;
+
+      if (!query || (query.length < 2 && !/^https?:\/\//i.test(query))) {
+        this.closeSearchDropdown();
+        this.setSearchLoading(false);
+        return;
+      }
+
+      const token = ++this.searchToken;
+      this.setSearchLoading(true);
+
+      const res = await SEARCH.searchTracks(query, { limit: 6 });
+      if (token !== this.searchToken) return;
+
+      this.setSearchLoading(false);
+      this.searchResults = res.tracks || [];
+      this.highlightedIndex = this.searchResults.length ? 0 : -1;
+
+      // Auto-select exact single track when dropping a direct Apple/Spotify/YouTube link
+      if (this.searchResults.length === 1 && this.searchResults[0].autoSelect) {
+        this.selectTrack(this.searchResults[0]);
+        if (res.notice) this.toast(res.notice, 3600);
+        return;
+      }
+
+      if (this.dom.searchStatusText) {
+        this.dom.searchStatusText.textContent = res.statusLabel || "Results";
+      }
+
+      if (this.dom.searchResultsList) {
+        if (!this.searchResults.length) {
+          this.dom.searchResultsList.innerHTML = `<div class="search-state">${escapeHtml(
+            res.notice || "No matching songs found.",
+          )}</div>`;
+        } else {
+          this.dom.searchResultsList.innerHTML = this.searchResults
+            .map(
+              (t, idx) => `
+              <button type="button" class="search-item${idx === 0 ? " is-highlighted" : ""}" role="option" data-result-idx="${idx}">
+                ${
+                  t.thumbUrl
+                    ? `<img class="search-thumb" src="${escapeHtml(t.thumbUrl)}" alt="" loading="lazy">`
+                    : `<span class="search-thumb" aria-hidden="true"></span>`
+                }
+                <span class="search-meta">
+                  <span class="search-title">${escapeHtml(t.song)}</span>
+                  <span class="search-sub">${escapeHtml(t.album ? `${t.artist} · ${t.album}` : t.artist || "Unknown artist")}</span>
+                </span>
+                <span class="search-tag">${escapeHtml(t.source || "Track")}</span>
+              </button>
+            `,
+            )
+            .join("");
+        }
+      }
+
+      this.openSearchDropdown();
+    }
+
+    async selectTrack(track) {
+      if (!track) return;
+      this.closeSearchDropdown();
+
+      this.state.song = track.song || "";
+      this.state.artist = track.artist || "";
+      this.state.album = track.album || "";
+
+      if (track.artworkUrl) {
+        this.state.coverSrc = track.artworkUrl;
+        this.state.coverUrl = track.artworkUrl;
+        this.state.showCover = true;
+      }
+
+      if (this.dom.omniInput)
+        this.dom.omniInput.value = `${track.song} — ${track.artist}`.trim();
+      if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = false;
+
+      this.syncControlsFromState();
+      this.switchTab("content");
+
+      // Load high-res cover + auto-match palette in parallel with LRCLIB lyrics lookup
+      this.loadActiveCover({ autoApplyPalette: Boolean(track.artworkUrl) });
+      this.persistState();
+
+      await this.lookupLyricsForCurrentTrack(track.durationSec || null);
+    }
+
+    async lookupLyricsForCurrentTrack(durationSec = null) {
+      const song = String(this.state.song || "").trim();
+      const artist = String(this.state.artist || "").trim();
+      if (!song) {
+        this.toast("Enter a song title first to look up lyrics.");
+        return;
+      }
+
+      if (this.dom.fetchLyricsBtn) {
+        this.dom.fetchLyricsBtn.disabled = true;
+        this.dom.fetchLyricsBtn.textContent = "Searching…";
+      }
+
+      try {
+        const res = await SEARCH.fetchLyrics({
+          song,
+          artist,
+          album: this.state.album,
+          durationSec,
+        });
+
+        if (res.found && res.lines.length) {
+          this.openLyricsPicker(
+            res.lines,
+            `${res.matchedTrack || song} — tap up to ${CONFIG.maxPickedLines} lines`,
+          );
+          this.toast("Lyrics loaded! Tap your favorite lines to add them.");
+        } else if (res.instrumental) {
+          this.closeLyricsPicker();
+          this.toast(
+            "This track is marked instrumental — type a custom quote instead.",
+          );
+        } else {
+          this.closeLyricsPicker();
+          this.toast(
+            "No lyrics found in LRCLIB — paste or type your lines below.",
+          );
+        }
+      } finally {
+        if (this.dom.fetchLyricsBtn) {
+          this.dom.fetchLyricsBtn.disabled = false;
+          this.dom.fetchLyricsBtn.textContent = "Find Lyrics";
+        }
+      }
+    }
+
+    openLyricsPicker(lines, titleText) {
+      this.pickerLines = lines;
+      this.pickedIndices = new Set();
+
+      if (this.dom.lyricsPickerTitle)
+        this.dom.lyricsPickerTitle.textContent = titleText;
+      if (this.dom.lyricsPickerBox) this.dom.lyricsPickerBox.hidden = false;
+      this.renderLyricsPickerList();
+    }
+
+    closeLyricsPicker() {
+      this.pickerLines = [];
+      this.pickedIndices.clear();
+      if (this.dom.lyricsPickerBox) this.dom.lyricsPickerBox.hidden = true;
+      if (this.dom.lyricsPickerList) this.dom.lyricsPickerList.innerHTML = "";
+    }
+
+    renderLyricsPickerList() {
+      if (!this.dom.lyricsPickerList) return;
+
+      this.dom.lyricsPickerList.innerHTML = this.pickerLines
+        .map((line, idx) => {
+          const selected = this.pickedIndices.has(idx);
+          return `
+            <button type="button" class="lyric-pick-line${selected ? " is-selected" : ""}" data-pick-line="${idx}">
+              <span class="lyric-check" aria-hidden="true">${selected ? "✓" : ""}</span>
+              <span>${escapeHtml(line)}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      if (this.dom.lyricsPickerCount) {
+        this.dom.lyricsPickerCount.textContent = `${this.pickedIndices.size} / ${CONFIG.maxPickedLines} selected`;
+      }
+    }
+
+    togglePickedLyricLine(idx) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= this.pickerLines.length)
+        return;
+
+      if (this.pickedIndices.has(idx)) {
+        this.pickedIndices.delete(idx);
+      } else {
+        if (this.pickedIndices.size >= CONFIG.maxPickedLines) {
+          this.toast(
+            `You can select up to ${CONFIG.maxPickedLines} lines at once.`,
+          );
+          return;
+        }
+        this.pickedIndices.add(idx);
+      }
+
+      this.renderLyricsPickerList();
+
+      if (this.pickedIndices.size > 0) {
+        const ordered = Array.from(this.pickedIndices)
+          .sort((a, b) => a - b)
+          .map((i) => this.pickerLines[i]);
+        this.state.lyrics = ordered.join("\n");
+        this.state.spotlightLines = [];
+        if (this.dom.lyricsInput)
+          this.dom.lyricsInput.value = this.state.lyrics;
+        this.renderSpotlightList();
+        this.commitChange();
+      }
+    }
+
+    // ----------------------------------------------------------------------
+    // 7. LINE SPOTLIGHT SELECTOR (1:1 PARAGRAPH INDEX SYNC WITH RENDERER)
+    // ----------------------------------------------------------------------
+    getTrimmedParagraphs() {
+      const safe = String(this.state.lyrics || "").trim();
+      if (!safe) return [];
+      return safe.replace(/\r\n?/g, "\n").split("\n");
+    }
+
+    renderSpotlightList() {
+      if (!this.dom.spotlightList || !this.dom.spotlightSection) return;
+
+      const paragraphs = this.getTrimmedParagraphs();
+      const nonEmpty = paragraphs
+        .map((text, idx) => ({ text: text.trim(), idx }))
+        .filter((item) => item.text.length > 0);
+
+      // Prune out-of-range spotlight indices cleanly
+      const validSet = new Set(nonEmpty.map((i) => i.idx));
+      this.state.spotlightLines = (this.state.spotlightLines || []).filter(
+        (i) => validSet.has(i),
+      );
+
+      this.dom.spotlightSection.hidden = nonEmpty.length <= 1;
+      if (this.dom.clearSpotlightBtn) {
+        this.dom.clearSpotlightBtn.hidden =
+          this.state.spotlightLines.length === 0;
+      }
+
+      if (nonEmpty.length <= 1) {
+        this.dom.spotlightList.innerHTML = "";
+        return;
+      }
+
+      const spotSet = new Set(this.state.spotlightLines);
+      this.dom.spotlightList.innerHTML = nonEmpty
+        .map((item) => {
+          const active = spotSet.has(item.idx);
+          return `
+            <button type="button" class="spotlight-row${active ? " is-spotlit" : ""}" data-spot-idx="${item.idx}" aria-pressed="${active}">
+              <svg class="spotlight-star" width="13" height="13" viewBox="0 0 24 24" fill="${active ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              <span class="spotlight-text">${escapeHtml(item.text)}</span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    toggleSpotlightLine(paraIdx) {
+      const set = new Set(this.state.spotlightLines || []);
+      if (set.has(paraIdx)) set.delete(paraIdx);
+      else set.add(paraIdx);
+      this.state.spotlightLines = Array.from(set).sort((a, b) => a - b);
+      this.renderSpotlightList();
+      this.commitChange();
+    }
+
+    // ----------------------------------------------------------------------
+    // 8. CANVAS RENDERING & HIGH-DPI EXPORT (DOWNLOAD / COPY / SHARE)
+    // ----------------------------------------------------------------------
+    scheduleRender() {
+      if (this.renderQueued) return;
+      this.renderQueued = true;
+      requestAnimationFrame(() => {
+        this.renderQueued = false;
+        const dims = RENDERER.renderPreview(
+          this.dom.cardCanvas,
+          this.state,
+          this.coverImg,
+        );
+        if (this.dom.dimBadge) {
+          const scale = Number(this.state.exportScale) || 2;
+          const fmt = String(this.state.exportFormat || "png").toUpperCase();
+          this.dom.dimBadge.textContent = `${dims.width} × ${dims.height} · ${scale}× ${fmt}`;
+        }
+      });
+    }
+
+    commitChange() {
+      this.scheduleRender();
+      this.debouncedPersist();
+    }
+
+    checkExportSafety() {
+      if (this.state.showCover && this.coverImg && this.coverImg._tainted) {
+        this.toast(
+          "This external cover image blocks browser export. Upload, paste (Ctrl+V), or search the track instead.",
+          4200,
+        );
+        return false;
+      }
+      return true;
+    }
+
+    async downloadCard() {
+      if (this.exporting || !this.checkExportSafety()) return;
+      this.exporting = true;
+      if (this.dom.downloadBtn) this.dom.downloadBtn.disabled = true;
+      if (this.dom.downloadBtnText)
+        this.dom.downloadBtnText.textContent = "Exporting…";
+
+      try {
+        const res = await RENDERER.exportCardBlob(this.state, this.coverImg);
+        const url = URL.createObjectURL(res.blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = res.filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        this.toast(
+          `Exported ${res.width}×${res.height} ${res.ext.toUpperCase()}`,
+        );
+      } catch {
+        this.toast(
+          "Export failed — try removing external cover URLs or lowering scale.",
+        );
+      } finally {
+        this.exporting = false;
+        if (this.dom.downloadBtn) this.dom.downloadBtn.disabled = false;
+        if (this.dom.downloadBtnText)
+          this.dom.downloadBtnText.textContent = "Export";
+      }
+    }
+
+    async copyCardToClipboard() {
+      if (this.exporting || !this.checkExportSafety()) return;
+      if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
+        this.toast(
+          "Image clipboard isn't supported in this browser — using Export instead.",
+        );
+        this.downloadCard();
+        return;
+      }
+
+      this.exporting = true;
+      try {
+        const res = await RENDERER.exportCardBlob(this.state, this.coverImg, {
+          forcePng: true,
+        });
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": res.blob }),
+        ]);
+        this.toast("PNG card copied to clipboard.");
+      } catch {
+        this.toast(
+          "Clipboard copy blocked by browser — click Export to save PNG.",
+        );
+      } finally {
+        this.exporting = false;
+      }
+    }
+
+    async shareCard() {
+      if (this.exporting || !this.checkExportSafety()) return;
+      this.exporting = true;
+      try {
+        const res = await RENDERER.exportCardBlob(this.state, this.coverImg);
+        const file = new File([res.blob], res.filename, { type: res.mime });
+
+        if (
+          navigator.share &&
+          navigator.canShare &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            title: this.state.song || "LyricsCard",
+            text: this.state.artist
+              ? `${this.state.song} — ${this.state.artist}`
+              : this.state.song,
+            files: [file],
+          });
+          this.toast("Shared card!");
+        } else {
+          await this.copyCardToClipboard();
+        }
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          this.toast(
+            "Native share unavailable here — click Export to download.",
+          );
+        }
+      } finally {
+        this.exporting = false;
+      }
+    }
+
+    // ----------------------------------------------------------------------
+    // 9. TABS, SAMPLES, MODALS & TOASTS
+    // ----------------------------------------------------------------------
+    switchTab(tabId) {
+      if (!this.dom.tabPanels[tabId]) return;
+      this.dom.tabBtns.forEach((btn) => {
+        const active = btn.dataset.tab === tabId;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+      Object.entries(this.dom.tabPanels).forEach(([id, panel]) => {
+        if (panel) panel.hidden = id !== tabId;
+      });
+    }
+
+    cycleSampleCard() {
+      this.sampleIndex = (this.sampleIndex + 1) % SAMPLES.length;
+      const sample = SAMPLES[this.sampleIndex];
+      this.closeLyricsPicker();
+
+      this.state = {
+        ...this.state,
+        song: sample.song,
+        artist: sample.artist,
+        album: sample.album,
+        lyrics: sample.lyrics,
+        spotlightLines: [...sample.spotlightLines],
+        template: sample.template,
+        bgMode: sample.bgMode,
+        bgColor: sample.bgColor,
+        bgColor2: sample.bgColor2,
+        textColor: sample.textColor,
+        fontId: sample.fontId,
+        align: sample.align,
+        coverSrc: sample.coverSrc,
+        coverUrl: "",
+        showCover: true,
       };
 
-      for (const word of words) {
-        const candidate = current ? `${current} ${word}` : word;
-        if (ctx.measureText(candidate).width <= maxWidth) {
-          current = candidate;
+      this.syncControlsFromState();
+      this.loadActiveCover({ autoApplyPalette: false });
+      this.persistState();
+      this.toast(`Loaded sample: ${sample.song}`);
+    }
+
+    openModal(modalEl, triggerEl = document.activeElement) {
+      if (!modalEl) return;
+      this.activeModal = modalEl;
+      this.modalTrigger = triggerEl instanceof HTMLElement ? triggerEl : null;
+
+      this.dom.backdrop?.classList.add("is-open");
+      this.dom.backdrop?.setAttribute("aria-hidden", "false");
+      modalEl.classList.add("is-open");
+      modalEl.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => modalEl.focus({ preventScroll: true }));
+    }
+
+    closeModal() {
+      if (!this.activeModal) return;
+      this.activeModal.classList.remove("is-open");
+      this.activeModal.setAttribute("aria-hidden", "true");
+      this.dom.backdrop?.classList.remove("is-open");
+      this.dom.backdrop?.setAttribute("aria-hidden", "true");
+
+      const prev = this.modalTrigger;
+      this.activeModal = null;
+      this.modalTrigger = null;
+      if (prev && prev.isConnected) prev.focus({ preventScroll: true });
+    }
+
+    toast(message, duration = 2600) {
+      if (!this.dom.toastRegion) return;
+      while (this.dom.toastRegion.children.length >= 2) {
+        this.dom.toastRegion.firstElementChild.remove();
+      }
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = message;
+      this.dom.toastRegion.appendChild(el);
+      requestAnimationFrame(() => el.classList.add("is-visible"));
+      setTimeout(() => {
+        el.classList.remove("is-visible");
+        setTimeout(() => el.remove(), 180);
+      }, duration);
+
+      if (this.dom.srAnnouncer) {
+        this.dom.srAnnouncer.textContent = message;
+      }
+    }
+
+    // ----------------------------------------------------------------------
+    // 10. EVENT BINDINGS & PWA
+    // ----------------------------------------------------------------------
+    bindEvents() {
+      this.debouncedPersist = debounce(() => this.persistState(), 350);
+      const debouncedSearch = debounce((val) => this.runOmniSearch(val), 360);
+      const debouncedUrlLoad = debounce((url) => {
+        const clean = String(url || "").trim();
+        this.state.coverUrl = clean;
+        this.state.coverSrc = clean;
+        if (clean) {
+          this.state.showCover = true;
+          if (this.dom.toggleCover) this.dom.toggleCover.checked = true;
+        }
+        this.loadActiveCover({ autoApplyPalette: Boolean(clean) });
+        this.persistState();
+      }, 450);
+
+      // Omni-Search input & instant link drop
+      this.dom.omniInput?.addEventListener("input", (e) => {
+        const val = e.target.value;
+        if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = !val.trim();
+        if (/https?:\/\/[^\s]+/i.test(val)) {
+          this.runOmniSearch(val);
         } else {
-          flush();
-          // Break single oversized token safely by grapheme/character
-          if (ctx.measureText(word).width > maxWidth) {
-            let chunk = "";
-            for (const ch of Array.from(word)) {
-              if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
-                wrapped.push({
-                  text: chunk,
-                  isBlank: false,
-                  spotlit: isSpotlit,
-                  paraIdx,
-                });
-                chunk = ch;
-              } else {
-                chunk += ch;
-              }
+          debouncedSearch(val);
+        }
+      });
+
+      this.dom.omniInput?.addEventListener("keydown", (e) => {
+        if (this.dom.searchDropdown?.hidden) {
+          if (e.key === "Enter" && this.dom.omniInput.value.trim()) {
+            e.preventDefault();
+            this.runOmniSearch(this.dom.omniInput.value);
+          }
+          return;
+        }
+
+        if (e.key === "ArrowDown" && this.searchResults.length) {
+          e.preventDefault();
+          this.highlightedIndex =
+            (this.highlightedIndex + 1) % this.searchResults.length;
+          this.updateSearchHighlight();
+        } else if (e.key === "ArrowUp" && this.searchResults.length) {
+          e.preventDefault();
+          this.highlightedIndex =
+            (this.highlightedIndex - 1 + this.searchResults.length) %
+            this.searchResults.length;
+          this.updateSearchHighlight();
+        } else if (e.key === "Enter" && this.highlightedIndex >= 0) {
+          e.preventDefault();
+          this.selectTrack(this.searchResults[this.highlightedIndex]);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          this.closeSearchDropdown();
+        }
+      });
+
+      this.dom.omniClearBtn?.addEventListener("click", () => {
+        if (this.dom.omniInput) {
+          this.dom.omniInput.value = "";
+          this.dom.omniInput.focus();
+        }
+        this.dom.omniClearBtn.hidden = true;
+        this.closeSearchDropdown();
+      });
+
+      this.dom.searchResultsList?.addEventListener("click", (e) => {
+        const item = e.target.closest("[data-result-idx]");
+        if (!item) return;
+        const idx = Number(item.dataset.resultIdx);
+        if (this.searchResults[idx]) this.selectTrack(this.searchResults[idx]);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (this.dom.omniWrap && !this.dom.omniWrap.contains(e.target)) {
+          this.closeSearchDropdown();
+        }
+      });
+
+      // Topbar buttons
+      this.dom.workspaceThemeBtn?.addEventListener("click", () => {
+        this.workspace = this.workspace === "light" ? "dark" : "light";
+        this.applyWorkspaceTheme();
+      });
+      this.dom.helpBtn?.addEventListener("click", (e) => {
+        this.openModal(this.dom.helpModal, e.currentTarget);
+      });
+      this.dom.downloadBtn?.addEventListener("click", () =>
+        this.downloadCard(),
+      );
+      this.dom.copyBtn?.addEventListener("click", () =>
+        this.copyCardToClipboard(),
+      );
+      this.dom.shareBtn?.addEventListener("click", () => this.shareCard());
+
+      // Inspector tabs
+      this.dom.tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => this.switchTab(btn.dataset.tab));
+      });
+
+      // Content inputs
+      this.dom.songInput?.addEventListener("input", (e) => {
+        this.state.song = e.target.value;
+        this.commitChange();
+      });
+      this.dom.artistInput?.addEventListener("input", (e) => {
+        this.state.artist = e.target.value;
+        this.commitChange();
+      });
+      this.dom.albumInput?.addEventListener("input", (e) => {
+        this.state.album = e.target.value;
+        this.commitChange();
+      });
+      this.dom.lyricsInput?.addEventListener("input", (e) => {
+        this.state.lyrics = e.target.value;
+        this.renderSpotlightList();
+        this.commitChange();
+      });
+
+      // Lyrics tools
+      this.dom.fetchLyricsBtn?.addEventListener("click", () =>
+        this.lookupLyricsForCurrentTrack(),
+      );
+      this.dom.closeLyricsPickerBtn?.addEventListener("click", () =>
+        this.closeLyricsPicker(),
+      );
+      this.dom.clearPickedLinesBtn?.addEventListener("click", () => {
+        this.pickedIndices.clear();
+        this.renderLyricsPickerList();
+      });
+      this.dom.lyricsPickerList?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-pick-line]");
+        if (btn) this.togglePickedLyricLine(Number(btn.dataset.pickLine));
+      });
+
+      this.dom.cleanLyricsBtn?.addEventListener("click", () => {
+        const cleaned = cleanLyricsText(this.state.lyrics);
+        if (cleaned === this.state.lyrics) {
+          this.toast("Lyrics already look clean.");
+          return;
+        }
+        this.state.lyrics = cleaned;
+        this.state.spotlightLines = [];
+        if (this.dom.lyricsInput) this.dom.lyricsInput.value = cleaned;
+        this.renderSpotlightList();
+        this.commitChange();
+        this.toast("Stripped tags, timestamps & extra spaces.");
+      });
+
+      this.dom.sampleCardBtn?.addEventListener("click", () =>
+        this.cycleSampleCard(),
+      );
+      this.dom.stageShuffleBtn?.addEventListener("click", () =>
+        this.cycleSampleCard(),
+      );
+
+      // Spotlight punchlines
+      this.dom.spotlightList?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-spot-idx]");
+        if (btn) this.toggleSpotlightLine(Number(btn.dataset.spotIdx));
+      });
+      this.dom.clearSpotlightBtn?.addEventListener("click", () => {
+        this.state.spotlightLines = [];
+        this.renderSpotlightList();
+        this.commitChange();
+      });
+
+      // Cover artwork controls
+      this.dom.uploadCoverBtn?.addEventListener("click", () =>
+        this.dom.coverFileInput?.click(),
+      );
+      this.dom.coverFileInput?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (file) this.importCoverFile(file);
+        e.target.value = "";
+      });
+      this.dom.removeCoverBtn?.addEventListener("click", () => {
+        this.state.coverSrc = "";
+        this.state.coverUrl = "";
+        if (this.dom.coverUrlInput) this.dom.coverUrlInput.value = "";
+        this.loadActiveCover({ autoApplyPalette: false });
+        this.persistState();
+        this.toast("Cover artwork cleared.");
+      });
+      this.dom.coverUrlInput?.addEventListener("input", (e) =>
+        debouncedUrlLoad(e.target.value),
+      );
+
+      // Drag & drop cover image onto stage artboard
+      let dragDepth = 0;
+      this.dom.stageArea?.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragDepth += 1;
+        this.dom.stageArea.classList.add("is-dragging");
+      });
+      this.dom.stageArea?.addEventListener("dragover", (e) => {
+        e.preventDefault();
+      });
+      this.dom.stageArea?.addEventListener("dragleave", () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) this.dom.stageArea.classList.remove("is-dragging");
+      });
+      this.dom.stageArea?.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        this.dom.stageArea.classList.remove("is-dragging");
+        const file = e.dataTransfer?.files?.[0];
+        if (file) this.importCoverFile(file);
+      });
+
+      // Global clipboard image paste (Ctrl/Cmd + V)
+      window.addEventListener("paste", (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type && item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) {
+              e.preventDefault();
+              this.importCoverFile(file);
+              return;
             }
-            current = chunk;
-          } else {
-            current = word;
           }
         }
-      }
-      flush();
-    });
+      });
 
-    return wrapped;
-  }
+      // Style tab controls
+      this.dom.templateGrid?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-template]");
+        if (!btn) return;
+        this.state.template = btn.dataset.template;
+        if (this.state.template === "glass" && this.coverImg) {
+          this.state.bgMode = "blur";
+        }
+        this.syncControlsFromState();
+        this.commitChange();
+      });
 
-  function measureWrappedHeight(lines, lineStepPx) {
-    let total = 0;
-    for (const line of lines) {
-      total += line.isBlank ? lineStepPx * 0.52 : lineStepPx;
-    }
-    return total;
-  }
+      this.dom.bgModeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.bgMode = btn.dataset.bgMode;
+          this.syncControlsFromState();
+          this.commitChange();
+        });
+      });
 
-  function fitLyricsInBox(
-    ctx,
-    state,
-    maxWidth,
-    maxHeight,
-    fontObj,
-    baseFontSize,
-  ) {
-    const spotlightSet = new Set(
-      Array.isArray(state.spotlightLines) ? state.spotlightLines : [],
-    );
-    let size = clamp(baseFontSize, 20, 84);
-    const lineMult =
-      clamp(Number(state.lineHeight) || 1.35, 1.1, 1.9) *
-      (fontObj.lineScale || 1);
+      this.dom.extractedSwatches?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-extracted-idx]");
+        if (!btn) return;
+        const pal = this.extractedPalettes[Number(btn.dataset.extractedIdx)];
+        if (pal) this.applyPalette(pal);
+      });
 
-    for (let attempt = 0; attempt < 18; attempt++) {
-      const lines = wrapLyrics(
-        ctx,
-        state.lyrics,
-        maxWidth,
-        fontObj,
-        size,
-        spotlightSet,
-      );
-      const step = size * lineMult;
-      const totalH = measureWrappedHeight(lines, step);
-      if (totalH <= maxHeight || size <= 20) {
-        return { lines, fontSize: size, lineStep: step, totalHeight: totalH };
-      }
-      size = Math.max(20, size * 0.92);
-    }
-
-    const lines = wrapLyrics(
-      ctx,
-      state.lyrics,
-      maxWidth,
-      fontObj,
-      size,
-      spotlightSet,
-    );
-    const step = size * lineMult;
-    return {
-      lines,
-      fontSize: size,
-      lineStep: step,
-      totalHeight: measureWrappedHeight(lines, step),
-    };
-  }
-
-  function drawWrappedLyrics(
-    ctx,
-    layout,
-    state,
-    fontObj,
-    x,
-    startY,
-    width,
-    textColor,
-  ) {
-    const { lines, fontSize, lineStep } = layout;
-    const hasSpotlight =
-      Array.isArray(state.spotlightLines) && state.spotlightLines.length > 0;
-
-    ctx.save();
-    ctx.font = makeFontString(fontObj, fontSize);
-    ctx.textBaseline = "top";
-
-    let alignX = x;
-    if (state.align === "center") {
-      ctx.textAlign = "center";
-      alignX = x + width / 2;
-    } else if (state.align === "right") {
-      ctx.textAlign = "right";
-      alignX = x + width;
-    } else {
-      ctx.textAlign = "left";
-      alignX = x;
-    }
-
-    let y = startY;
-    for (const line of lines) {
-      if (line.isBlank) {
-        y += lineStep * 0.52;
-        continue;
-      }
-
-      ctx.fillStyle = textColor;
-      ctx.globalAlpha = hasSpotlight && !line.spotlit ? 0.36 : 1;
-      ctx.fillText(line.text, alignX, y);
-      y += lineStep;
-    }
-
-    ctx.restore();
-    return y;
-  }
-
-  function drawTruncatedText(ctx, text, x, y, maxWidth) {
-    const str = String(text || "");
-    if (!str) return;
-    if (ctx.measureText(str).width <= maxWidth) {
-      ctx.fillText(str, x, y);
-      return;
-    }
-    let out = str;
-    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
-      out = out.slice(0, -1);
-    }
-    ctx.fillText(`${out}…`, x, y);
-  }
-
-  // ------------------------------------------------------------------------
-  // 5. SHARED CARD SUB-COMPONENTS (HEADER, PLAYER BAR, CREDIT, QUOTE MARK)
-  // ------------------------------------------------------------------------
-  function getCreditText(state) {
-    if (state.creditMode === "brand") return CONFIG.brandCredit;
-    if (state.creditMode === "custom")
-      return String(state.customCredit || "").trim();
-    return "";
-  }
-
-  function drawTrackHeader(
-    ctx,
-    state,
-    img,
-    x,
-    y,
-    w,
-    textColor,
-    coverSize = 84,
-  ) {
-    const song = String(state.song || "").trim() || "Untitled Track";
-    const artist = String(state.artist || "").trim() || "Artist";
-    const album = String(state.album || "").trim();
-    const showArt = Boolean(state.showCover && img);
-
-    const uiFont = '"Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
-    ctx.save();
-    ctx.textBaseline = "middle";
-
-    if (state.align === "center" && !showArt) {
-      ctx.textAlign = "center";
-      ctx.fillStyle = textColor;
-      ctx.font = `700 30px ${uiFont}`;
-      drawTruncatedText(ctx, song, x + w / 2, y + 22, w);
-
-      ctx.globalAlpha = 0.7;
-      ctx.font = `500 22px ${uiFont}`;
-      const sub = album ? `${artist} · ${album}` : artist;
-      drawTruncatedText(ctx, sub, x + w / 2, y + 54, w);
-      ctx.restore();
-      return 76;
-    }
-
-    let textX = x;
-    let textW = w;
-    const blockH = showArt ? coverSize : 68;
-
-    if (showArt) {
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.24)";
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 6;
-      drawCoverFit(
-        ctx,
-        img,
-        x,
-        y,
-        coverSize,
-        coverSize,
-        Math.round(coverSize * 0.16),
-      );
-      ctx.restore();
-
-      // Subtle hairline border around artwork
-      ctx.strokeStyle = hexAlpha(textColor, 0.14);
-      ctx.lineWidth = 1.5;
-      roundRectPath(
-        ctx,
-        x,
-        y,
-        coverSize,
-        coverSize,
-        Math.round(coverSize * 0.16),
-      );
-      ctx.stroke();
-
-      textX = x + coverSize + 24;
-      textW = w - coverSize - 24;
-    }
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = textColor;
-    ctx.font = `700 30px ${uiFont}`;
-    const midY = y + blockH / 2;
-    drawTruncatedText(ctx, song, textX, midY - 15, textW);
-
-    ctx.globalAlpha = 0.72;
-    ctx.font = `500 21px ${uiFont}`;
-    const sub = album ? `${artist} · ${album}` : artist;
-    drawTruncatedText(ctx, sub, textX, midY + 17, textW);
-
-    ctx.restore();
-    return blockH;
-  }
-
-  function drawPlayerBar(ctx, x, y, w, textColor) {
-    ctx.save();
-    const barY = y + 8;
-    const barH = 6;
-    const progress = 0.37;
-
-    // Track rail
-    ctx.fillStyle = hexAlpha(textColor, 0.2);
-    roundRectPath(ctx, x, barY, w, barH, 3);
-    ctx.fill();
-
-    // Active progress fill
-    const fillW = w * progress;
-    ctx.fillStyle = hexAlpha(textColor, 0.88);
-    roundRectPath(ctx, x, barY, fillW, barH, 3);
-    ctx.fill();
-
-    // Scrubber dot
-    ctx.beginPath();
-    ctx.arc(x + fillW, barY + barH / 2, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle time markers
-    ctx.font = '600 17px "JetBrains Mono", monospace';
-    ctx.fillStyle = hexAlpha(textColor, 0.56);
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.fillText("1:18", x, barY + 15);
-    ctx.textAlign = "right";
-    ctx.fillText("3:34", x + w, barY + 15);
-
-    ctx.restore();
-    return 44;
-  }
-
-  function drawCredit(ctx, creditText, x, y, w, align, textColor) {
-    if (!creditText) return;
-    ctx.save();
-    ctx.font = '600 18px "JetBrains Mono", "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = hexAlpha(textColor, 0.5);
-    ctx.textBaseline = "bottom";
-
-    if (align === "center") {
-      ctx.textAlign = "center";
-      ctx.fillText(creditText, x + w / 2, y);
-    } else if (align === "right") {
-      ctx.textAlign = "right";
-      ctx.fillText(creditText, x + w, y);
-    } else {
-      ctx.textAlign = "left";
-      ctx.fillText(creditText, x, y);
-    }
-    ctx.restore();
-  }
-
-  function drawQuoteGlyph(ctx, x, y, w, align, textColor) {
-    ctx.save();
-    ctx.font = '700 112px "Playfair Display", Georgia, serif';
-    ctx.fillStyle = hexAlpha(textColor, 0.16);
-    ctx.textBaseline = "top";
-    if (align === "center") {
-      ctx.textAlign = "center";
-      ctx.fillText("“", x + w / 2, y - 24);
-    } else if (align === "right") {
-      ctx.textAlign = "right";
-      ctx.fillText("“", x + w, y - 24);
-    } else {
-      ctx.textAlign = "left";
-      ctx.fillText("“", x - 4, y - 24);
-    }
-    ctx.restore();
-  }
-
-  // ------------------------------------------------------------------------
-  // 6. DYNAMIC AUTO-HEIGHT MEASUREMENT & TEMPLATE RENDERERS
-  // ------------------------------------------------------------------------
-  function computeCanvasDimensions(ctx, state, img) {
-    const ratio = getRatioById(state.ratio);
-    if (ratio.height !== null) {
-      return { width: ratio.width, height: ratio.height };
-    }
-
-    // Dynamic "Auto" tight card height calculation
-    const width = ratio.width; // 1080
-    const pad = clamp(Number(state.padding) || 64, 32, 120);
-    const fontObj = getFontById(state.fontId);
-    const creditText = getCreditText(state);
-
-    if (state.template === "polaroid") {
-      const frameW = width - pad * 1.4;
-      const innerW = frameW - 72;
-      const photoH = state.showCover && img ? Math.min(innerW * 0.72, 620) : 0;
-      const spotlightSet = new Set(state.spotlightLines || []);
-      const fontSize = clamp((Number(state.fontSize) || 44) * 0.82, 24, 58);
-      const lines = wrapLyrics(
-        ctx,
-        state.lyrics,
-        innerW,
-        fontObj,
-        fontSize,
-        spotlightSet,
-      );
-      const step =
-        fontSize *
-        (Number(state.lineHeight) || 1.35) *
-        (fontObj.lineScale || 1);
-      const textH = measureWrappedHeight(lines, step);
-      const totalH =
-        pad * 1.4 +
-        36 +
-        photoH +
-        (photoH ? 42 : 0) +
-        textH +
-        110 +
-        (creditText ? 34 : 0);
-      return { width, height: clamp(Math.round(totalH), 640, 2200) };
-    }
-
-    const innerW = width - pad * 2;
-    const spotlightSet = new Set(state.spotlightLines || []);
-    const fontSize = clamp(Number(state.fontSize) || 44, 26, 76);
-    const lines = wrapLyrics(
-      ctx,
-      state.lyrics,
-      innerW,
-      fontObj,
-      fontSize,
-      spotlightSet,
-    );
-    const step =
-      fontSize * (Number(state.lineHeight) || 1.35) * (fontObj.lineScale || 1);
-    const textH = measureWrappedHeight(lines, step);
-
-    let extraH = pad * 2 + 54;
-    if (state.template === "vinyl") {
-      extraH += state.showCover && img ? 230 : 96;
-    } else if (state.template === "editorial") {
-      extraH += 140;
-    } else {
-      extraH += state.showCover && img ? 116 : 94;
-    }
-    if (state.showQuotes) extraH += 36;
-    if (state.showPlayerBar) extraH += 68;
-    if (creditText) extraH += 44;
-
-    return { width, height: clamp(Math.round(textH + extraH), 560, 2200) };
-  }
-
-  /**
-   * Computes outer stage + inner card rectangle for fixed social aspect ratios.
-   */
-  function getInnerCardRect(state, width, height) {
-    const isAuto = state.ratio === "auto";
-    const isPolaroid = state.template === "polaroid";
-    const isGlass = state.template === "glass";
-    const useFrame = !isAuto && (state.showOuterFrame || isPolaroid || isGlass);
-
-    if (!useFrame) {
-      return {
-        framed: false,
-        x: 0,
-        y: 0,
-        w: width,
-        h: height,
-        radius: isAuto ? clamp(Number(state.radius) || 32, 0, 64) : 0,
+      const autoMatchHandler = () => {
+        if (!this.extractedPalettes.length) {
+          this.toast("Upload or search an album cover to extract its colors.");
+          return;
+        }
+        // Cycle through extracted cover palettes on repeated clicks
+        const currentBg = this.state.bgColor.toLowerCase();
+        const curIdx = this.extractedPalettes.findIndex(
+          (p) => p.bgColor.toLowerCase() === currentBg,
+        );
+        const nextIdx = (curIdx + 1) % this.extractedPalettes.length;
+        this.applyPalette(this.extractedPalettes[nextIdx]);
+        this.toast(`Matched: ${this.extractedPalettes[nextIdx].name}`);
       };
+      this.dom.autoMatchCoverBtn?.addEventListener("click", autoMatchHandler);
+      this.dom.stageAutoColorBtn?.addEventListener("click", autoMatchHandler);
+
+      this.dom.presetSwatches?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-preset-palette]");
+        if (!btn) return;
+        const pal = PALETTES.find((p) => p.id === btn.dataset.presetPalette);
+        if (pal) this.applyPalette(pal);
+      });
+
+      this.dom.bgColorInput?.addEventListener("input", (e) => {
+        this.state.bgColor = e.target.value;
+        this.syncActiveSwatches();
+        this.commitChange();
+      });
+      this.dom.bgColor2Input?.addEventListener("input", (e) => {
+        this.state.bgColor2 = e.target.value;
+        this.syncActiveSwatches();
+        this.commitChange();
+      });
+      this.dom.textColorInput?.addEventListener("input", (e) => {
+        this.state.textColor = e.target.value;
+        this.commitChange();
+      });
+
+      this.dom.fontGrid?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-font]");
+        if (!btn) return;
+        this.state.fontId = btn.dataset.font;
+        this.syncControlsFromState();
+        this.commitChange();
+      });
+
+      this.dom.alignBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.align = btn.dataset.align;
+          this.syncControlsFromState();
+          this.commitChange();
+        });
+      });
+
+      this.dom.fontSizeRange?.addEventListener("input", (e) => {
+        this.state.fontSize = Number(e.target.value);
+        if (this.dom.fontSizeVal)
+          this.dom.fontSizeVal.textContent = `${this.state.fontSize}px`;
+        this.commitChange();
+      });
+
+      this.dom.lineHeightRange?.addEventListener("input", (e) => {
+        this.state.lineHeight = Number(e.target.value);
+        if (this.dom.lineHeightVal) {
+          this.dom.lineHeightVal.textContent = `${this.state.lineHeight.toFixed(2)}×`;
+        }
+        this.commitChange();
+      });
+
+      // Layout & Export controls
+      this.dom.ratioGrid?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-ratio]");
+        if (!btn) return;
+        this.state.ratio = getRatioById(btn.dataset.ratio).id;
+        this.syncControlsFromState();
+        this.commitChange();
+      });
+
+      this.dom.paddingRange?.addEventListener("input", (e) => {
+        this.state.padding = Number(e.target.value);
+        if (this.dom.paddingVal)
+          this.dom.paddingVal.textContent = `${this.state.padding}px`;
+        this.commitChange();
+      });
+      this.dom.radiusRange?.addEventListener("input", (e) => {
+        this.state.radius = Number(e.target.value);
+        if (this.dom.radiusVal)
+          this.dom.radiusVal.textContent = `${this.state.radius}px`;
+        this.commitChange();
+      });
+      this.dom.blurRange?.addEventListener("input", (e) => {
+        this.state.blur = Number(e.target.value);
+        if (this.dom.blurVal)
+          this.dom.blurVal.textContent = `${this.state.blur}px`;
+        this.commitChange();
+      });
+      this.dom.grainRange?.addEventListener("input", (e) => {
+        this.state.grain = Number(e.target.value);
+        if (this.dom.grainVal)
+          this.dom.grainVal.textContent = `${this.state.grain}%`;
+        this.commitChange();
+      });
+
+      this.dom.toggleCover?.addEventListener("change", (e) => {
+        this.state.showCover = e.target.checked;
+        this.commitChange();
+      });
+      this.dom.togglePlayerBar?.addEventListener("change", (e) => {
+        this.state.showPlayerBar = e.target.checked;
+        this.commitChange();
+      });
+      this.dom.toggleQuotes?.addEventListener("change", (e) => {
+        this.state.showQuotes = e.target.checked;
+        this.commitChange();
+      });
+      this.dom.toggleOuterFrame?.addEventListener("change", (e) => {
+        this.state.showOuterFrame = e.target.checked;
+        this.commitChange();
+      });
+
+      this.dom.creditModeBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.creditMode = btn.dataset.creditMode;
+          this.syncControlsFromState();
+          this.commitChange();
+        });
+      });
+      this.dom.customCreditInput?.addEventListener("input", (e) => {
+        this.state.customCredit = e.target.value;
+        this.commitChange();
+      });
+
+      this.dom.exportFormatBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.exportFormat = btn.dataset.exportFormat;
+          this.syncControlsFromState();
+          this.commitChange();
+        });
+      });
+      this.dom.exportScaleBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.exportScale = Number(btn.dataset.exportScale);
+          this.syncControlsFromState();
+          this.commitChange();
+        });
+      });
+
+      // 2-step inline Reset Card (no intrusive window.confirm)
+      this.dom.resetCardBtn?.addEventListener("click", () => {
+        if (!this.resetArmed) {
+          this.resetArmed = true;
+          this.dom.resetCardBtn.textContent = "Click Again to Confirm Reset";
+          clearTimeout(this.resetTimer);
+          this.resetTimer = setTimeout(() => {
+            this.resetArmed = false;
+            if (this.dom.resetCardBtn) {
+              this.dom.resetCardBtn.textContent = "Reset Card to Defaults";
+            }
+          }, 3200);
+          return;
+        }
+
+        clearTimeout(this.resetTimer);
+        this.resetArmed = false;
+        this.dom.resetCardBtn.textContent = "Reset Card to Defaults";
+        this.closeLyricsPicker();
+
+        this.state = {
+          ...DEFAULT_STATE,
+          spotlightLines: [...DEFAULT_STATE.spotlightLines],
+        };
+        if (this.dom.omniInput) this.dom.omniInput.value = "";
+        if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = true;
+        this.syncControlsFromState();
+        this.loadActiveCover({ autoApplyPalette: false });
+        this.persistState();
+        this.toast("Card reset to defaults.");
+      });
+
+      // Modal close wiring
+      this.dom.backdrop?.addEventListener("click", () => this.closeModal());
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => this.closeModal());
+      });
+
+      // Safe keyboard shortcuts (never hijacks native Ctrl+C text copy)
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (this.activeModal) {
+            e.preventDefault();
+            this.closeModal();
+            return;
+          }
+          if (!this.dom.searchDropdown?.hidden) {
+            this.closeSearchDropdown();
+          }
+          return;
+        }
+
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          this.downloadCard();
+          return;
+        }
+        if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
+          e.preventDefault();
+          this.copyCardToClipboard();
+          return;
+        }
+
+        if (isEditableTarget(e.target) || this.activeModal || mod || e.altKey)
+          return;
+
+        if (e.key === "/") {
+          e.preventDefault();
+          this.dom.omniInput?.focus();
+          this.dom.omniInput?.select();
+        } else if (e.key === "?") {
+          e.preventDefault();
+          this.openModal(this.dom.helpModal, this.dom.helpBtn);
+        }
+      });
     }
 
-    const marginX = Math.round(width * (state.ratio === "wide" ? 0.14 : 0.085));
-    const marginY = Math.round(
-      height *
-        (state.ratio === "story" ? 0.15 : state.ratio === "wide" ? 0.1 : 0.085),
-    );
-
-    const cardW = width - marginX * 2;
-    const cardH = height - marginY * 2;
-    return {
-      framed: true,
-      x: marginX,
-      y: marginY,
-      w: cardW,
-      h: cardH,
-      radius: clamp(Number(state.radius) || 32, 0, 64),
-    };
-  }
-
-  function drawStageBackdrop(ctx, state, img, width, height) {
-    // Rich ambient canvas backdrop behind a floating framed card
-    if (state.bgMode === "blur" && img) {
-      drawBackdrop(ctx, state, img, 0, 0, width, height, 0, true);
-      return;
+    updateSearchHighlight() {
+      const items =
+        this.dom.searchResultsList?.querySelectorAll("[data-result-idx]");
+      if (!items) return;
+      items.forEach((el, idx) => {
+        const active = idx === this.highlightedIndex;
+        el.classList.toggle("is-highlighted", active);
+        if (active) el.scrollIntoView({ block: "nearest" });
+      });
     }
 
-    // Subtle deeper/harmonious stage wash so the floating card pops cleanly
-    const c1 = hexToRgb(state.bgColor);
-    const c2 = hexToRgb(state.bgColor2 || state.bgColor);
-    const isLightCard = getLuminance(state.bgColor) > 0.52;
-    const stage1 = isLightCard
-      ? mixRgb(c1, { r: 210, g: 202, b: 190 }, 0.45)
-      : shiftRgb(c1, 0.55);
-    const stage2 = isLightCard
-      ? mixRgb(c2, { r: 188, g: 180, b: 168 }, 0.52)
-      : shiftRgb(c2, 0.35);
+    setupPwa() {
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        this.deferredInstallPrompt = e;
+        if (this.dom.installAppBtn) this.dom.installAppBtn.hidden = false;
+      });
 
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, rgbToHex(stage1.r, stage1.g, stage1.b));
-    grad.addColorStop(1, rgbToHex(stage2.r, stage2.g, stage2.b));
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
+      this.dom.installAppBtn?.addEventListener("click", async () => {
+        if (!this.deferredInstallPrompt) return;
+        this.deferredInstallPrompt.prompt();
+        await this.deferredInstallPrompt.userChoice;
+        this.deferredInstallPrompt = null;
+        this.dom.installAppBtn.hidden = true;
+      });
 
-    drawGrain(ctx, 0, 0, width, height, 0, state.grain);
-  }
-
-  // ------------------------------------------------------------------------
-  // TEMPLATE 1: CLASSIC STREAMING CARD
-  // ------------------------------------------------------------------------
-  function renderClassic(ctx, state, img, width, height) {
-    const rect = getInnerCardRect(state, width, height);
-    const fontObj = getFontById(state.fontId);
-    const pad =
-      clamp(Number(state.padding) || 64, 32, 120) * (rect.framed ? 0.88 : 1);
-    const creditText = getCreditText(state);
-
-    if (rect.framed) {
-      drawStageBackdrop(ctx, state, img, width, height);
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
-      ctx.shadowBlur = 54;
-      ctx.shadowOffsetY = 24;
-      roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius);
-      ctx.fillStyle = state.bgColor;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    drawBackdrop(ctx, state, img, rect.x, rect.y, rect.w, rect.h, rect.radius);
-    drawGrain(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius, state.grain);
-
-    // Subtle crisp inner highlight stroke
-    ctx.save();
-    roundRectPath(
-      ctx,
-      rect.x + 0.75,
-      rect.y + 0.75,
-      rect.w - 1.5,
-      rect.h - 1.5,
-      rect.radius,
-    );
-    ctx.strokeStyle = hexAlpha(state.textColor, 0.12);
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.restore();
-
-    const ix = rect.x + pad;
-    const iw = rect.w - pad * 2;
-    const headerH = drawTrackHeader(
-      ctx,
-      state,
-      img,
-      ix,
-      rect.y + pad,
-      iw,
-      state.textColor,
-      86,
-    );
-
-    const footerReserve =
-      (state.showPlayerBar ? 62 : 0) + (creditText ? 36 : 0);
-    const lyricsTop = rect.y + pad + headerH + (state.showQuotes ? 52 : 38);
-    const availH = Math.max(
-      120,
-      rect.y + rect.h - pad - footerReserve - lyricsTop,
-    );
-
-    if (state.showQuotes) {
-      drawQuoteGlyph(ctx, ix, lyricsTop - 36, iw, state.align, state.textColor);
-    }
-
-    const layout = fitLyricsInBox(
-      ctx,
-      state,
-      iw,
-      availH,
-      fontObj,
-      Number(state.fontSize) || 44,
-    );
-    // Vertically center lyrics nicely when extra room exists in fixed ratios
-    const extraSpace = Math.max(0, availH - layout.totalHeight);
-    const drawY =
-      rect.framed || state.ratio !== "auto"
-        ? lyricsTop + extraSpace * 0.4
-        : lyricsTop;
-    drawWrappedLyrics(
-      ctx,
-      layout,
-      state,
-      fontObj,
-      ix,
-      drawY,
-      iw,
-      state.textColor,
-    );
-
-    let bottomCursor = rect.y + rect.h - pad;
-    if (creditText) {
-      drawCredit(
-        ctx,
-        creditText,
-        ix,
-        bottomCursor,
-        iw,
-        state.align,
-        state.textColor,
-      );
-      bottomCursor -= 34;
-    }
-    if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // TEMPLATE 2: FROSTED GLASS PLAYER
-  // ------------------------------------------------------------------------
-  function renderGlass(ctx, state, img, width, height) {
-    const isAuto = state.ratio === "auto";
-    const rect = getInnerCardRect(state, width, height);
-    const fontObj = getFontById(state.fontId);
-    const creditText = getCreditText(state);
-
-    // Full-bleed blurred album artwork (or luminous gradient) behind glass sheet
-    drawBackdrop(
-      ctx,
-      state,
-      img,
-      0,
-      0,
-      width,
-      height,
-      isAuto ? rect.radius : 0,
-      Boolean(img),
-    );
-    drawGrain(ctx, 0, 0, width, height, isAuto ? rect.radius : 0, state.grain);
-
-    const gx = isAuto ? 36 : rect.x;
-    const gy = isAuto ? 36 : rect.y;
-    const gw = isAuto ? width - 72 : rect.w;
-    const gh = isAuto ? height - 72 : rect.h;
-    const gRad = clamp(Number(state.radius) || 32, 12, 60);
-
-    const isLightText = getLuminance(state.textColor) > 0.45;
-    const glassFill = isLightText
-      ? "rgba(14, 16, 22, 0.44)"
-      : "rgba(255, 255, 255, 0.56)";
-    const glassBorder = isLightText
-      ? "rgba(255, 255, 255, 0.24)"
-      : "rgba(20, 22, 26, 0.16)";
-
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 20;
-    roundRectPath(ctx, gx, gy, gw, gh, gRad);
-    ctx.fillStyle = glassFill;
-    ctx.fill();
-    ctx.restore();
-
-    // Specular glass highlight sheen
-    ctx.save();
-    roundRectPath(ctx, gx, gy, gw, gh, gRad);
-    ctx.clip();
-    const sheen = ctx.createLinearGradient(gx, gy, gx, gy + gh * 0.55);
-    sheen.addColorStop(
-      0,
-      isLightText ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.42)",
-    );
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = sheen;
-    ctx.fillRect(gx, gy, gw, gh);
-    ctx.restore();
-
-    // Crisp rim border
-    ctx.save();
-    roundRectPath(ctx, gx + 0.75, gy + 0.75, gw - 1.5, gh - 1.5, gRad);
-    ctx.strokeStyle = glassBorder;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.restore();
-
-    const pad = clamp(Number(state.padding) || 64, 34, 108) * 0.86;
-    const ix = gx + pad;
-    const iw = gw - pad * 2;
-
-    const headerH = drawTrackHeader(
-      ctx,
-      state,
-      img,
-      ix,
-      gy + pad,
-      iw,
-      state.textColor,
-      82,
-    );
-    const showBar = state.showPlayerBar || true; // Glass player showcases minimal scrubber if enabled or subtle divider
-    const barReserve = state.showPlayerBar ? 64 : 0;
-    const footerReserve = barReserve + (creditText ? 34 : 0);
-
-    const lyricsTop = gy + pad + headerH + (state.showQuotes ? 50 : 38);
-    const availH = Math.max(110, gy + gh - pad - footerReserve - lyricsTop);
-
-    if (state.showQuotes) {
-      drawQuoteGlyph(ctx, ix, lyricsTop - 36, iw, state.align, state.textColor);
-    }
-
-    const layout = fitLyricsInBox(
-      ctx,
-      state,
-      iw,
-      availH,
-      fontObj,
-      Number(state.fontSize) || 44,
-    );
-    const extra = Math.max(0, availH - layout.totalHeight);
-    drawWrappedLyrics(
-      ctx,
-      layout,
-      state,
-      fontObj,
-      ix,
-      lyricsTop + extra * 0.42,
-      iw,
-      state.textColor,
-    );
-
-    let bottomCursor = gy + gh - pad;
-    if (creditText) {
-      drawCredit(
-        ctx,
-        creditText,
-        ix,
-        bottomCursor,
-        iw,
-        state.align,
-        state.textColor,
-      );
-      bottomCursor -= 32;
-    }
-    if (state.showPlayerBar && showBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // TEMPLATE 3: EDITORIAL MAGAZINE POSTER
-  // ------------------------------------------------------------------------
-  function renderEditorial(ctx, state, img, width, height) {
-    const rect = getInnerCardRect(state, width, height);
-    const fontObj = getFontById(state.fontId);
-    const pad =
-      clamp(Number(state.padding) || 64, 36, 120) * (rect.framed ? 0.9 : 1);
-    const creditText = getCreditText(state);
-
-    if (rect.framed) {
-      drawStageBackdrop(ctx, state, img, width, height);
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
-      ctx.shadowBlur = 50;
-      ctx.shadowOffsetY = 22;
-      roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius);
-      ctx.fillStyle = state.bgColor;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    drawBackdrop(ctx, state, img, rect.x, rect.y, rect.w, rect.h, rect.radius);
-    drawGrain(
-      ctx,
-      rect.x,
-      rect.y,
-      rect.w,
-      rect.h,
-      rect.radius,
-      Math.max(16, state.grain),
-    );
-
-    const ix = rect.x + pad;
-    const iw = rect.w - pad * 2;
-    const topY = rect.y + pad;
-
-    // Top editorial eyebrow strip
-    ctx.save();
-    ctx.font = '600 17px "JetBrains Mono", monospace';
-    ctx.fillStyle = hexAlpha(state.textColor, 0.56);
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    const artistUpper = (
-      String(state.artist || "ARTIST").trim() || "ARTIST"
-    ).toUpperCase();
-    drawTruncatedText(ctx, artistUpper, ix, topY, iw * 0.65);
-
-    if (state.album) {
-      ctx.textAlign = "right";
-      drawTruncatedText(
-        ctx,
-        String(state.album).trim().toUpperCase(),
-        ix + iw,
-        topY,
-        iw * 0.33,
-      );
-    }
-
-    // Fine editorial top rule
-    ctx.strokeStyle = hexAlpha(state.textColor, 0.2);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(ix, topY + 32);
-    ctx.lineTo(ix + iw, topY + 32);
-    ctx.stroke();
-    ctx.restore();
-
-    // Bottom colophon reserve
-    const colophonH =
-      92 + (state.showPlayerBar ? 54 : 0) + (creditText ? 30 : 0);
-    const lyricsTop = topY + (state.showQuotes ? 86 : 62);
-    const availH = Math.max(120, rect.y + rect.h - pad - colophonH - lyricsTop);
-
-    if (state.showQuotes) {
-      drawQuoteGlyph(ctx, ix, lyricsTop - 38, iw, state.align, state.textColor);
-    }
-
-    const layout = fitLyricsInBox(
-      ctx,
-      state,
-      iw,
-      availH,
-      fontObj,
-      (Number(state.fontSize) || 44) * 1.06,
-    );
-    const extra = Math.max(0, availH - layout.totalHeight);
-    drawWrappedLyrics(
-      ctx,
-      layout,
-      state,
-      fontObj,
-      ix,
-      lyricsTop + extra * 0.36,
-      iw,
-      state.textColor,
-    );
-
-    // Bottom gallery colophon
-    let footerBottom = rect.y + rect.h - pad;
-    if (creditText) {
-      drawCredit(
-        ctx,
-        creditText,
-        ix,
-        footerBottom,
-        iw,
-        "right",
-        state.textColor,
-      );
-      footerBottom -= 28;
-    }
-
-    const colY = footerBottom - 68;
-    ctx.save();
-    ctx.strokeStyle = hexAlpha(state.textColor, 0.2);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(ix, colY - 18);
-    ctx.lineTo(ix + iw, colY - 18);
-    ctx.stroke();
-    ctx.restore();
-
-    drawTrackHeader(ctx, state, img, ix, colY, iw, state.textColor, 68);
-
-    if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, colY - 68, iw, state.textColor);
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // TEMPLATE 4: POLAROID INSTANT FILM PRINT
-  // ------------------------------------------------------------------------
-  function renderPolaroid(ctx, state, img, width, height) {
-    const fontObj = getFontById(state.fontId);
-    const creditText = getCreditText(state);
-
-    // Warm/harmonious backdrop behind the physical instant-film print
-    drawBackdrop(ctx, state, img, 0, 0, width, height, 0);
-    drawGrain(ctx, 0, 0, width, height, 0, state.grain);
-
-    const isWide = state.ratio === "wide";
-    const frameW = Math.min(width * (isWide ? 0.48 : 0.82), 860);
-    const frameH = Math.min(
-      height * 0.84,
-      isWide ? height * 0.86 : frameW * 1.24,
-    );
-    const fx = (width - frameW) / 2;
-    const fy = (height - frameH) / 2;
-    const framePad = Math.round(frameW * 0.068);
-    const innerW = frameW - framePad * 2;
-    const printBg = "#faf7f2";
-    const printInk = "#1c1917";
-
-    // Physical paper drop shadow
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 22;
-    roundRectPath(
-      ctx,
-      fx,
-      fy,
-      frameW,
-      frameH,
-      Math.min(18, Number(state.radius) || 12),
-    );
-    ctx.fillStyle = printBg;
-    ctx.fill();
-    ctx.restore();
-
-    // Subtle matte paper grain on the polaroid border
-    drawGrain(
-      ctx,
-      fx,
-      fy,
-      frameW,
-      frameH,
-      Math.min(18, Number(state.radius) || 12),
-      Math.max(14, state.grain),
-    );
-
-    // Square/landscape photo window
-    const showArt = Boolean(state.showCover && img);
-    const photoH = showArt
-      ? Math.round(Math.min(innerW * 0.72, frameH * 0.5))
-      : 0;
-    const photoX = fx + framePad;
-    const photoY = fy + framePad;
-
-    if (showArt) {
-      drawCoverFit(ctx, img, photoX, photoY, innerW, photoH, 4);
-      ctx.save();
-      ctx.strokeStyle = "rgba(28, 25, 23, 0.1)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(photoX, photoY, innerW, photoH);
-      ctx.restore();
-    }
-
-    // Chin caption area: Lyrics + Track Credit
-    const chinTop = showArt ? photoY + photoH + 30 : photoY + 12;
-    const metaReserve = 56 + (creditText ? 26 : 0);
-    const availH = Math.max(90, fy + frameH - framePad - metaReserve - chinTop);
-
-    const layout = fitLyricsInBox(
-      ctx,
-      state,
-      innerW,
-      availH,
-      fontObj,
-      (Number(state.fontSize) || 44) * 0.78,
-    );
-    const extra = Math.max(0, availH - layout.totalHeight);
-    drawWrappedLyrics(
-      ctx,
-      layout,
-      state,
-      fontObj,
-      photoX,
-      chinTop + extra * 0.35,
-      innerW,
-      printInk,
-    );
-
-    // Song & artist stamp at bottom of Polaroid chin
-    const stampY = fy + frameH - framePad - (creditText ? 26 : 4);
-    ctx.save();
-    ctx.textBaseline = "bottom";
-    ctx.fillStyle = printInk;
-    ctx.font = '700 22px "Space Grotesk", "Noto Sans Devanagari", sans-serif';
-    const songStr =
-      String(state.song || "Untitled Track").trim() || "Untitled Track";
-    const artistStr = String(state.artist || "Artist").trim() || "Artist";
-
-    if (state.align === "center") {
-      ctx.textAlign = "center";
-      drawTruncatedText(
-        ctx,
-        `${songStr} — ${artistStr}`,
-        photoX + innerW / 2,
-        stampY,
-        innerW,
-      );
-    } else if (state.align === "right") {
-      ctx.textAlign = "right";
-      drawTruncatedText(
-        ctx,
-        `${songStr} — ${artistStr}`,
-        photoX + innerW,
-        stampY,
-        innerW,
-      );
-    } else {
-      ctx.textAlign = "left";
-      drawTruncatedText(
-        ctx,
-        `${songStr} — ${artistStr}`,
-        photoX,
-        stampY,
-        innerW,
-      );
-    }
-    ctx.restore();
-
-    if (creditText) {
-      drawCredit(
-        ctx,
-        creditText,
-        photoX,
-        fy + frameH - Math.round(framePad * 0.42),
-        innerW,
-        state.align,
-        printInk,
-      );
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // TEMPLATE 5: VINYL RECORD SLEEVE
-  // ------------------------------------------------------------------------
-  function renderVinyl(ctx, state, img, width, height) {
-    const rect = getInnerCardRect(state, width, height);
-    const fontObj = getFontById(state.fontId);
-    const pad =
-      clamp(Number(state.padding) || 64, 34, 114) * (rect.framed ? 0.88 : 1);
-    const creditText = getCreditText(state);
-
-    if (rect.framed) {
-      drawStageBackdrop(ctx, state, img, width, height);
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.44)";
-      ctx.shadowBlur = 52;
-      ctx.shadowOffsetY = 22;
-      roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius);
-      ctx.fillStyle = state.bgColor;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    drawBackdrop(ctx, state, img, rect.x, rect.y, rect.w, rect.h, rect.radius);
-    drawGrain(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius, state.grain);
-
-    const ix = rect.x + pad;
-    const iw = rect.w - pad * 2;
-    const topY = rect.y + pad;
-
-    // Record Sleeve + Peeking Vinyl Disc Header
-    const showArt = Boolean(state.showCover && img);
-    const sleeveSize = showArt ? Math.min(200, Math.round(rect.w * 0.24)) : 0;
-    let headerBlockH = 74;
-
-    if (showArt) {
-      const discR = sleeveSize * 0.47;
-      const discCx = ix + sleeveSize + discR * 0.48;
-      const discCy = topY + sleeveSize / 2;
-
-      // Grooved Vinyl Record Disc peeking from behind right edge of sleeve
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
-      ctx.shadowBlur = 22;
-      ctx.shadowOffsetY = 8;
-      ctx.fillStyle = "#111216";
-      ctx.beginPath();
-      ctx.arc(discCx, discCy, discR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Subtle vinyl grooves & specular light wedge
-      ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
-      ctx.lineWidth = 1.2;
-      for (const ratio of [0.88, 0.76, 0.64, 0.52]) {
-        ctx.beginPath();
-        ctx.arc(discCx, discCy, discR * ratio, 0, Math.PI * 2);
-        ctx.stroke();
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
       }
-      // Center vinyl label
-      ctx.fillStyle = state.bgColor2 || state.bgColor;
-      ctx.beginPath();
-      ctx.arc(discCx, discCy, discR * 0.34, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = hexAlpha(state.textColor, 0.3);
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      // Spindle hole
-      ctx.fillStyle = "#0a0b0e";
-      ctx.beginPath();
-      ctx.arc(discCx, discCy, discR * 0.075, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Square Album Sleeve on top
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetX = 6;
-      ctx.shadowOffsetY = 8;
-      drawCoverFit(ctx, img, ix, topY, sleeveSize, sleeveSize, 8);
-      ctx.restore();
-
-      // Sleeve spine crease & crisp border
-      ctx.save();
-      ctx.strokeStyle = hexAlpha(state.textColor, 0.16);
-      ctx.lineWidth = 1.5;
-      roundRectPath(ctx, ix, topY, sleeveSize, sleeveSize, 8);
-      ctx.stroke();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-      ctx.fillRect(ix + 10, topY, 2, sleeveSize);
-      ctx.restore();
-
-      // Track details to the right of the vinyl
-      const metaX = discCx + discR + 26;
-      const metaW = Math.max(120, ix + iw - metaX);
-      if (metaW >= 150) {
-        ctx.save();
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.font = '600 15px "JetBrains Mono", monospace';
-        ctx.fillStyle = hexAlpha(state.textColor, 0.55);
-        ctx.fillText("SIDE A · 33 RPM", metaX, discCy - 36);
-
-        ctx.font =
-          '700 30px "Space Grotesk", "Noto Sans Devanagari", sans-serif';
-        ctx.fillStyle = state.textColor;
-        drawTruncatedText(
-          ctx,
-          state.song || "Untitled Track",
-          metaX,
-          discCy - 4,
-          metaW,
-        );
-
-        ctx.font =
-          '500 21px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
-        ctx.fillStyle = hexAlpha(state.textColor, 0.72);
-        const sub = state.album
-          ? `${state.artist || "Artist"} · ${state.album}`
-          : state.artist || "Artist";
-        drawTruncatedText(ctx, sub, metaX, discCy + 28, metaW);
-        ctx.restore();
-      }
-
-      headerBlockH = sleeveSize;
-    } else {
-      headerBlockH = drawTrackHeader(
-        ctx,
-        state,
-        null,
-        ix,
-        topY,
-        iw,
-        state.textColor,
-        0,
-      );
-    }
-
-    // Hairline divider under vinyl header
-    const ruleY = topY + headerBlockH + 28;
-    ctx.save();
-    ctx.strokeStyle = hexAlpha(state.textColor, 0.16);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(ix, ruleY);
-    ctx.lineTo(ix + iw, ruleY);
-    ctx.stroke();
-    ctx.restore();
-
-    const footerReserve =
-      (state.showPlayerBar ? 60 : 0) + (creditText ? 34 : 0);
-    const lyricsTop = ruleY + (state.showQuotes ? 48 : 34);
-    const availH = Math.max(
-      110,
-      rect.y + rect.h - pad - footerReserve - lyricsTop,
-    );
-
-    if (state.showQuotes) {
-      drawQuoteGlyph(ctx, ix, lyricsTop - 36, iw, state.align, state.textColor);
-    }
-
-    const layout = fitLyricsInBox(
-      ctx,
-      state,
-      iw,
-      availH,
-      fontObj,
-      Number(state.fontSize) || 44,
-    );
-    const extra = Math.max(0, availH - layout.totalHeight);
-    drawWrappedLyrics(
-      ctx,
-      layout,
-      state,
-      fontObj,
-      ix,
-      lyricsTop + extra * 0.38,
-      iw,
-      state.textColor,
-    );
-
-    let bottomCursor = rect.y + rect.h - pad;
-    if (creditText) {
-      drawCredit(
-        ctx,
-        creditText,
-        ix,
-        bottomCursor,
-        iw,
-        state.align,
-        state.textColor,
-      );
-      bottomCursor -= 32;
-    }
-    if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
     }
   }
 
-  // ------------------------------------------------------------------------
-  // 7. UNIFIED DRAW PIPELINE & HIGH-DPI EXPORT
-  // ------------------------------------------------------------------------
-  function drawCard(
-    ctx,
-    state,
-    coverImg,
-    width,
-    height,
-    opaqueBgForJpg = false,
-  ) {
-    ctx.clearRect(0, 0, width, height);
-
-    if (opaqueBgForJpg) {
-      ctx.fillStyle = state.bgColor || "#111216";
-      ctx.fillRect(0, 0, width, height);
-    }
-
-    switch (state.template) {
-      case "glass":
-        renderGlass(ctx, state, coverImg, width, height);
-        break;
-      case "editorial":
-        renderEditorial(ctx, state, coverImg, width, height);
-        break;
-      case "polaroid":
-        renderPolaroid(ctx, state, coverImg, width, height);
-        break;
-      case "vinyl":
-        renderVinyl(ctx, state, coverImg, width, height);
-        break;
-      case "classic":
-      default:
-        renderClassic(ctx, state, coverImg, width, height);
-        break;
-    }
-  }
-
-  function renderPreview(canvas, state, coverImg) {
-    if (!canvas) return { width: 1080, height: 1080 };
-    const ctx = canvas.getContext("2d");
-    const dims = computeCanvasDimensions(ctx, state, coverImg);
-
-    if (canvas.width !== dims.width || canvas.height !== dims.height) {
-      canvas.width = dims.width;
-      canvas.height = dims.height;
-    }
-
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawCard(ctx, state, coverImg, dims.width, dims.height, false);
-    ctx.restore();
-
-    return dims;
-  }
-
-  function buildExportFilename(state, ext) {
-    const slug = (str) =>
-      String(str || "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 32);
-
-    const songSlug = slug(state.song) || "lyrics-card";
-    const artistSlug = slug(state.artist);
-    return artistSlug
-      ? `${songSlug}-${artistSlug}.${ext}`
-      : `${songSlug}.${ext}`;
-  }
-
-  async function exportCardBlob(state, coverImg, { forcePng = false } = {}) {
-    const measureCanvas = document.createElement("canvas");
-    const measureCtx = measureCanvas.getContext("2d");
-    const dims = computeCanvasDimensions(measureCtx, state, coverImg);
-
-    const requestedScale = clamp(Number(state.exportScale) || 2, 1, 3);
-    // Guard against exceeding safe mobile browser canvas dimension limits (~4096px)
-    const maxEdge = Math.max(dims.width, dims.height);
-    const safeScale =
-      maxEdge * requestedScale > 4200
-        ? Math.max(1, Math.floor(4200 / maxEdge))
-        : requestedScale;
-
-    const outW = Math.round(dims.width * safeScale);
-    const outH = Math.round(dims.height * safeScale);
-
-    const off = document.createElement("canvas");
-    off.width = outW;
-    off.height = outH;
-    const ctx = off.getContext("2d");
-
-    const isJpg = !forcePng && state.exportFormat === "jpg";
-    const mime = isJpg ? "image/jpeg" : "image/png";
-    const ext = isJpg ? "jpg" : "png";
-
-    ctx.save();
-    ctx.scale(safeScale, safeScale);
-    drawCard(ctx, state, coverImg, dims.width, dims.height, isJpg);
-    ctx.restore();
-
-    const blob = await new Promise((resolve, reject) => {
-      try {
-        off.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error("Canvas export failed"))),
-          mime,
-          isJpg ? 0.94 : 1.0,
-        );
-      } catch (err) {
-        reject(err);
-      }
+  // Boot studio once DOM is ready
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      window.lyricsCardApp = new LyricsCardApp();
     });
-
-    return {
-      blob,
-      width: outW,
-      height: outH,
-      mime,
-      ext,
-      filename: buildExportFilename(state, ext),
-    };
+  } else {
+    window.lyricsCardApp = new LyricsCardApp();
   }
-
-  window.LyricsCard.RENDERER = {
-    loadCoverImage,
-    extractPaletteFromImage,
-    renderPreview,
-    exportCardBlob,
-  };
 })();
