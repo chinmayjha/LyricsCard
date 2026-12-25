@@ -1,1654 +1,1276 @@
-/* ==========================================================================
-   LYRICSCARD — Music Quote & Lyrics Card Studio (lyrics.chinmayjha.tech)
-   Studio Workbench Stylesheet (v2.0)
-   ========================================================================== */
-
-/* --------------------------------------------------------------------------
-   1. DESIGN TOKENS & WORKSPACE THEMES (CHARCOAL DARK + STUDIO PAPER LIGHT)
-   -------------------------------------------------------------------------- */
-:root {
-  /* UI Typography */
-  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Space Grotesk", var(--font-ui);
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-
-  /* Dark Charcoal Workbench (Default) */
-  --bg-app: #0d0e11;
-  --bg-artboard: #0a0b0e;
-  --artboard-dot: rgba(255, 255, 255, 0.065);
-
-  --surface: #14161a;
-  --surface-elevated: #1b1e24;
-  --surface-hover: #22262f;
-  --surface-active: #282d37;
-  --surface-inset: #101216;
-
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-focus: rgba(255, 255, 255, 0.34);
-
-  --ink: #f4f4f6;
-  --ink-secondary: #9fa5b4;
-  --ink-muted: #6c7280;
-
-  /* Crisp Monochrome Primary + Refined Accent */
-  --btn-primary-bg: #f4f4f6;
-  --btn-primary-hover: #ffffff;
-  --btn-primary-ink: #0d0e11;
-
-  --accent: #34d399;
-  --accent-soft: rgba(52, 211, 153, 0.13);
-  --accent-border: rgba(52, 211, 153, 0.36);
-
-  --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.14);
-
-  --danger: #f87171;
-  --danger-soft: rgba(248, 113, 113, 0.14);
-
-  --scrim: rgba(5, 6, 8, 0.72);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.24);
-  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.52);
-
-  /* Radii & Motion */
-  --r-xs: 6px;
-  --r-sm: 8px;
-  --r-md: 11px;
-  --r-lg: 15px;
-  --r-xl: 20px;
-  --r-pill: 9999px;
-
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --t-fast: 130ms;
-  --t-base: 220ms;
-
-  /* Layout Dimensions */
-  --topbar-h: 56px;
-  --inspector-w: 380px;
-
-  /* Z-Index Scale */
-  --z-stage: 10;
-  --z-drop: 25;
-  --z-inspector: 30;
-  --z-topbar: 45;
-  --z-dropdown: 60;
-  --z-backdrop: 80;
-  --z-modal: 90;
-  --z-toast: 110;
-
-  color-scheme: dark;
-}
-
-/* Warm Studio Paper Light Theme */
-html[data-workspace="light"] {
-  --bg-app: #f4f3ef;
-  --bg-artboard: #eceae4;
-  --artboard-dot: rgba(24, 24, 27, 0.08);
-
-  --surface: #ffffff;
-  --surface-elevated: #f6f5f1;
-  --surface-hover: #eeece6;
-  --surface-active: #e5e2da;
-  --surface-inset: #f2f0eb;
-
-  --border: rgba(24, 24, 27, 0.09);
-  --border-strong: rgba(24, 24, 27, 0.18);
-  --border-focus: rgba(24, 24, 27, 0.36);
-
-  --ink: #16171a;
-  --ink-secondary: #555863;
-  --ink-muted: #848894;
-
-  --btn-primary-bg: #16171a;
-  --btn-primary-hover: #27292e;
-  --btn-primary-ink: #ffffff;
-
-  --accent: #059669;
-  --accent-soft: rgba(5, 150, 105, 0.11);
-  --accent-border: rgba(5, 150, 105, 0.32);
-
-  --warn: #d97706;
-  --warn-soft: rgba(217, 119, 6, 0.12);
-
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.11);
-
-  --scrim: rgba(18, 19, 22, 0.45);
-  --shadow-sm: 0 2px 8px rgba(18, 19, 22, 0.06);
-  --shadow-md: 0 12px 30px rgba(18, 19, 22, 0.1);
-  --shadow-lg: 0 24px 60px rgba(18, 19, 22, 0.16);
-
-  color-scheme: light;
-}
-
-/* --------------------------------------------------------------------------
-   2. RESET & BASE SHELL
-   -------------------------------------------------------------------------- */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-html,
-body {
-  width: 100%;
-  height: 100%;
-  height: 100dvh;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-body {
-  font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink);
-  background: var(--bg-app);
-  display: flex;
-  flex-direction: column;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-button,
-input,
-textarea,
-select {
-  font: inherit;
-  color: inherit;
-}
-
-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-button:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-svg {
-  display: block;
-  flex-shrink: 0;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-.sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
-}
-
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* --------------------------------------------------------------------------
-   3. TOP STUDIO BAR & OMNI-SEARCH (SONG OR PLATFORM LINK)
-   -------------------------------------------------------------------------- */
-.topbar {
-  position: relative;
-  z-index: var(--z-topbar);
-  height: var(--topbar-h);
-  flex-shrink: 0;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0 0.9rem;
-  display: grid;
-  grid-template-columns: auto minmax(200px, 520px) auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-family: var(--font-display);
-  font-size: 0.98rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  white-space: nowrap;
-}
-
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Omni-Search Input */
-.omni-wrap {
-  position: relative;
-  width: 100%;
-}
-
-.omni-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 36px;
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: 0 0.55rem 0 0.7rem;
-  gap: 0.5rem;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease,
-    box-shadow var(--t-fast) ease;
-}
-
-.omni-box:focus-within {
-  background: var(--surface-elevated);
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.omni-icon {
-  color: var(--ink-muted);
-  display: inline-flex;
-  align-items: center;
-}
-
-.omni-input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-size: 0.84rem;
-  color: var(--ink);
-}
-
-.omni-input::placeholder {
-  color: var(--ink-muted);
-}
-
-.omni-clear {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-pill);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink-muted);
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-
-.omni-clear:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.omni-spinner {
-  width: 15px;
-  height: 15px;
-  border: 2px solid var(--border-strong);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
-  flex-shrink: 0;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.omni-kbd {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-  padding: 0.12rem 0.38rem;
-  border-radius: 5px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
-  pointer-events: none;
-}
-
-/* Search & Link Resolver Dropdown */
-.search-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: var(--z-dropdown);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  max-height: min(410px, 65dvh);
-  display: flex;
-  flex-direction: column;
-}
-
-.search-dropdown-head {
-  padding: 0.5rem 0.8rem;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-  background: var(--surface-inset);
-}
-
-.search-list {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.35rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.search-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: var(--r-sm);
-  text-align: left;
-  transition: background-color var(--t-fast) ease;
-}
-
-.search-item:hover,
-.search-item.is-highlighted {
-  background: var(--surface-hover);
-}
-
-.search-thumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 6px;
-  object-fit: cover;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.search-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.08rem;
-}
-
-.search-title {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.search-sub {
-  font-size: 0.75rem;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.search-tag {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  padding: 0.14rem 0.4rem;
-  border-radius: 5px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
-  color: var(--ink-secondary);
-  flex-shrink: 0;
-}
-
-.search-state {
-  padding: 1rem 0.9rem;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-  line-height: 1.5;
-  text-align: center;
-}
-
-.search-state strong {
-  color: var(--ink);
-}
-
-/* Topbar Right Actions */
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.42rem;
-}
-
-.icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-sm);
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--ink-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease,
-    border-color var(--t-fast) ease;
-}
-
-.icon-btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--border);
-  color: var(--ink);
-}
-
-.icon-btn:active {
-  transform: scale(0.95);
-}
-
-.btn {
-  height: 34px;
-  padding: 0 0.78rem;
-  border-radius: var(--r-sm);
-  font-size: 0.8rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  white-space: nowrap;
-  border: 1px solid transparent;
-  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease,
-    color var(--t-fast) ease, transform var(--t-fast) ease;
-}
-
-.btn:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-.btn--primary {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-}
-
-.btn--primary:not(:disabled):hover {
-  background: var(--btn-primary-hover);
-}
-
-.btn--secondary {
-  background: var(--surface-elevated);
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
-
-.btn--secondary:not(:disabled):hover {
-  background: var(--surface-hover);
-}
-
-.btn--subtle {
-  background: transparent;
-  border-color: var(--border);
-  color: var(--ink-secondary);
-}
-
-.btn--subtle:not(:disabled):hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.btn--accent {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
-
-.btn--accent:not(:disabled):hover {
-  background: var(--accent);
-  color: #062117;
-}
-
-.btn--sm {
-  height: 28px;
-  padding: 0 0.58rem;
-  font-size: 0.74rem;
-  border-radius: var(--r-xs);
-}
-
-/* --------------------------------------------------------------------------
-   4. TWO-COLUMN STUDIO WORKSPACE
-   -------------------------------------------------------------------------- */
-.studio {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: var(--inspector-w) minmax(0, 1fr);
-}
-
-/* --------------------------------------------------------------------------
-   5. LEFT INSPECTOR SIDEBAR (CONTENT / STYLE / LAYOUT)
-   -------------------------------------------------------------------------- */
-.inspector {
-  position: relative;
-  z-index: var(--z-inspector);
-  min-height: 0;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-}
-
-.inspector-tabs {
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.25rem;
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.tab-btn {
-  height: 32px;
-  border-radius: var(--r-sm);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.36rem;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-
-.tab-btn:hover {
-  color: var(--ink);
-  background: var(--surface-elevated);
-}
-
-.tab-btn.is-active {
-  background: var(--surface-active);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.inspector-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.9rem 0.85rem 1.2rem;
-}
-
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.05rem;
-}
-
-/* Control Sections */
-.section-block {
-  display: flex;
-  flex-direction: column;
-  gap: 0.52rem;
-}
-
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.section-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.section-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.divider {
-  height: 1px;
-  background: var(--border);
-  width: 100%;
-}
-
-/* Text Fields & Textarea */
-.field-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.26rem;
-}
-
-.field-label {
-  font-size: 0.73rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-}
-
-.input,
-.textarea,
-.select {
-  width: 100%;
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  color: var(--ink);
-  font-size: 0.83rem;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease,
-    box-shadow var(--t-fast) ease;
-}
-
-.input,
-.select {
-  height: 34px;
-  padding: 0 0.65rem;
-}
-
-.textarea {
-  padding: 0.6rem 0.68rem;
-  min-height: 112px;
-  line-height: 1.55;
-  resize: vertical;
-}
-
-.input:focus,
-.textarea:focus,
-.select:focus {
-  outline: none;
-  background: var(--surface-elevated);
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.input::placeholder,
-.textarea::placeholder {
-  color: var(--ink-muted);
-}
-
-/* Cover Art Control Row */
-.cover-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.55rem;
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-}
-
-.cover-thumb {
-  width: 52px;
-  height: 52px;
-  border-radius: 7px;
-  object-fit: cover;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  flex-shrink: 0;
-}
-
-.cover-controls {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.36rem;
-}
-
-.cover-btn-row {
-  display: flex;
-  align-items: center;
-  gap: 0.32rem;
-  flex-wrap: wrap;
-}
-
-.cover-hint {
-  font-size: 0.71rem;
-  color: var(--ink-muted);
-}
-
-/* Tap-to-Select LRCLIB Lyrics Picker */
-.lyrics-picker {
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-  border: 1px solid var(--accent-border);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.lyrics-picker-head {
-  padding: 0.48rem 0.65rem;
-  background: var(--accent-soft);
-  border-bottom: 1px solid var(--accent-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-  font-size: 0.73rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.lyrics-picker-list {
-  max-height: 196px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.32rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.16rem;
-}
-
-.lyric-pick-line {
-  width: 100%;
-  text-align: left;
-  padding: 0.38rem 0.52rem;
-  border-radius: var(--r-xs);
-  font-size: 0.79rem;
-  color: var(--ink-secondary);
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-  line-height: 1.38;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-
-.lyric-pick-line:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.lyric-pick-line.is-selected {
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.lyric-check {
-  width: 15px;
-  height: 15px;
-  margin-top: 1px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-strong);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 0.64rem;
-  color: transparent;
-}
-
-.lyric-pick-line.is-selected .lyric-check {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #052016;
-}
-
-.lyrics-picker-foot {
-  padding: 0.42rem 0.6rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-}
-
-/* Line Spotlight / Focus Pills */
-.spotlight-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.spotlight-row {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.32rem 0.52rem;
-  border-radius: var(--r-xs);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  font-size: 0.76rem;
-  color: var(--ink-secondary);
-  text-align: left;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease,
-    color var(--t-fast) ease;
-}
-
-.spotlight-row:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.spotlight-row.is-spotlit {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.spotlight-star {
-  color: var(--ink-muted);
-  flex-shrink: 0;
-}
-
-.spotlight-row.is-spotlit .spotlight-star {
-  color: var(--accent);
-}
-
-.spotlight-text {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Template Picker Grid (5 Visual Mini-Cards) */
-.template-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.38rem;
-}
-
-.template-card {
-  padding: 0.38rem 0.25rem 0.42rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.32rem;
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease,
-    color var(--t-fast) ease;
-}
-
-.template-card:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.template-card.is-active {
-  background: var(--surface-active);
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-.template-thumb {
-  width: 44px;
-  height: 36px;
-  border-radius: 5px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  position: relative;
-  overflow: hidden;
-}
-
-/* Segmented Controls (Background Mode, Alignment, Format, Scale) */
-.seg-control {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 0.2rem;
-  padding: 0.2rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-}
-
-.seg-btn {
-  height: 28px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.28rem;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-
-.seg-btn:hover {
-  color: var(--ink);
-}
-
-.seg-btn.is-active {
-  background: var(--surface-active);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-
-/* Color Swatches (Auto Extracted + Curated Presets) */
-.swatch-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.42rem;
-}
-
-.swatch-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-pill);
-  border: 2px solid transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-  position: relative;
-  transition: transform var(--t-fast) ease, border-color var(--t-fast) ease;
-}
-
-.swatch-btn:hover {
-  transform: scale(1.1);
-}
-
-.swatch-btn.is-active {
-  border-color: var(--ink);
-  transform: scale(1.06);
-}
-
-.color-pair {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.42rem;
-}
-
-.color-chip {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  height: 34px;
-  padding: 0 0.5rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  font-size: 0.74rem;
-  color: var(--ink-secondary);
-}
-
-.color-chip input[type="color"] {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 5px;
-  background: none;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.color-chip input[type="color"]::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.color-chip input[type="color"]::-webkit-color-swatch {
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-}
-
-/* Font Cards */
-.font-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.38rem;
-}
-
-.font-card {
-  padding: 0.48rem 0.62rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.08rem;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease;
-}
-
-.font-card:hover {
-  background: var(--surface-hover);
-}
-
-.font-card.is-active {
-  background: var(--surface-active);
-  border-color: var(--accent);
-}
-
-.font-card-sample {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.font-card-meta {
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-}
-
-/* Range Sliders */
-.slider-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.32rem;
-}
-
-.slider-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.75rem;
-  color: var(--ink-secondary);
-}
-
-.slider-val {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.range-input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 5px;
-  border-radius: var(--r-pill);
-  background: var(--surface-active);
-  outline: none;
-  cursor: pointer;
-}
-
-.range-input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--btn-primary-bg);
-  border: 2px solid var(--surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  transition: transform var(--t-fast) ease;
-}
-
-.range-input::-webkit-slider-thumb:hover {
-  transform: scale(1.14);
-}
-
-.range-input::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--btn-primary-bg);
-  border: 2px solid var(--surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-
-/* Toggle Switch Rows */
-.toggle-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.45rem 0.62rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  font-size: 0.8rem;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.toggle-sub {
-  display: block;
-  font-size: 0.7rem;
-  color: var(--ink-muted);
-}
-
-.switch {
-  position: relative;
-  width: 34px;
-  height: 20px;
-  border-radius: var(--r-pill);
-  background: var(--surface-active);
-  border: 1px solid var(--border-strong);
-  flex-shrink: 0;
-  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease;
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink-secondary);
-  transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) ease;
-}
-
-.switch-input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.switch-input:checked + .switch {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.switch-input:checked + .switch::after {
-  transform: translateX(14px);
-  background: #062117;
-}
-
-.switch-input:focus-visible + .switch {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Aspect Ratio Picker Grid */
-.ratio-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.36rem;
-}
-
-.ratio-btn {
-  padding: 0.46rem 0.25rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.24rem;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease;
-}
-
-.ratio-btn:hover {
-  background: var(--surface-hover);
-}
-
-.ratio-btn.is-active {
-  background: var(--surface-active);
-  border-color: var(--accent);
-}
-
-.ratio-glyph {
-  border: 1.5px solid var(--ink-secondary);
-  border-radius: 2px;
-}
-
-.ratio-btn.is-active .ratio-glyph {
-  border-color: var(--accent);
-}
-
-.ratio-title {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.ratio-sub {
-  font-size: 0.63rem;
-  color: var(--ink-muted);
-}
-
-/* Inspector Footer */
-.inspector-footer {
-  flex-shrink: 0;
-  padding: 0.58rem 0.85rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  background: var(--surface);
-}
-
-.inspector-footer a:hover,
-.inspector-footer button:hover {
-  color: var(--ink);
-}
-
-/* --------------------------------------------------------------------------
-   6. RIGHT LIVE CANVAS ARTBOARD STAGE
-   -------------------------------------------------------------------------- */
-.stage-area {
-  position: relative;
-  z-index: var(--z-stage);
-  min-width: 0;
-  min-height: 0;
-  background-color: var(--bg-artboard);
-  background-image: radial-gradient(var(--artboard-dot) 1.1px, transparent 1.1px);
-  background-size: 20px 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1.5rem 4.25rem;
-  overflow: hidden;
-}
-
-.canvas-frame {
-  position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.card-canvas {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100dvh - var(--topbar-h) - 6.2rem);
-  width: auto;
-  height: auto;
-  border-radius: 12px;
-  box-shadow: var(--shadow-lg);
-  transition: opacity var(--t-fast) ease;
-}
-
-/* Drag & Drop Cover Overlay */
-.drop-overlay {
-  position: absolute;
-  inset: 0.9rem;
-  z-index: var(--z-drop);
-  border-radius: var(--r-xl);
-  background: rgba(13, 14, 17, 0.82);
-  border: 2px dashed var(--accent);
-  backdrop-filter: blur(8px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  color: #f4f4f6;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--t-fast) ease;
-}
-
-.stage-area.is-dragging .drop-overlay {
-  opacity: 1;
-}
-
-.drop-overlay-title {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 700;
-}
-
-.drop-overlay-sub {
-  font-size: 0.8rem;
-  color: #a1a6b3;
-}
-
-/* Floating Stage Bottom Micro-Toolbar */
-.stage-bar {
-  position: absolute;
-  bottom: 0.95rem;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.34rem 0.5rem;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-md);
-  max-width: calc(100% - 1.5rem);
-}
-
-.dim-badge {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  padding: 0 0.55rem;
-  white-space: nowrap;
-}
-
-.stage-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--border-strong);
-}
-
-.stage-pill-btn {
-  height: 28px;
-  padding: 0 0.62rem;
-  border-radius: var(--r-pill);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  white-space: nowrap;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-
-.stage-pill-btn:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-/* --------------------------------------------------------------------------
-   7. MODALS & TOASTS
-   -------------------------------------------------------------------------- */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-backdrop);
-  background: var(--scrim);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--t-base) var(--ease);
-}
-
-.backdrop.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: var(--z-modal);
-  width: min(460px, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2.5rem);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-xl);
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, -48%) scale(0.96);
-  transition: opacity var(--t-base) var(--ease),
-    transform var(--t-base) var(--ease),
-    visibility 0s linear var(--t-base);
-}
-
-.modal.is-open {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, -50%) scale(1);
-  transition: opacity var(--t-base) var(--ease),
-    transform var(--t-base) var(--ease),
-    visibility 0s linear 0s;
-}
-
-.modal-header {
-  padding: 0.95rem 1.15rem;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.modal-title {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.modal-body {
-  padding: 1.05rem 1.15rem 1.2rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  font-size: 0.83rem;
-  color: var(--ink-secondary);
-  line-height: 1.55;
-}
-
-.shortcut-grid {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.45rem 1rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
-  align-items: center;
-}
-
-.kbd-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-kbd {
-  font-family: var(--font-mono);
-  font-size: 0.71rem;
-  font-weight: 600;
-  padding: 0.14rem 0.42rem;
-  border-radius: 5px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  color: var(--ink);
-}
-
-/* Toast Region */
-.toast-region {
-  position: fixed;
-  bottom: 1.15rem;
-  right: 1.15rem;
-  z-index: var(--z-toast);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.45rem;
-  pointer-events: none;
-}
-
-.toast {
-  pointer-events: auto;
-  padding: 0.52rem 0.9rem;
-  border-radius: var(--r-md);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-  box-shadow: var(--shadow-md);
-  font-size: 0.79rem;
-  font-weight: 600;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity var(--t-fast) ease, transform var(--t-fast) ease;
-}
-
-.toast.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* --------------------------------------------------------------------------
-   8. SCROLLBARS
-   -------------------------------------------------------------------------- */
-.inspector-scroll,
-.search-list,
-.lyrics-picker-list,
-.modal-body {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
-}
-
-.inspector-scroll::-webkit-scrollbar,
-.search-list::-webkit-scrollbar,
-.lyrics-picker-list::-webkit-scrollbar,
-.modal-body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.inspector-scroll::-webkit-scrollbar-thumb,
-.search-list::-webkit-scrollbar-thumb,
-.lyrics-picker-list::-webkit-scrollbar-thumb,
-.modal-body::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
-
-/* --------------------------------------------------------------------------
-   9. RESPONSIVE BREAKPOINTS (TABLET & MOBILE PINNED PREVIEW)
-   -------------------------------------------------------------------------- */
-@media (max-width: 860px) {
-  .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 0.55rem;
-    padding: 0 0.65rem;
-    height: 52px;
-  }
-
-  .brand-text,
-  .omni-kbd,
-  .btn-label-desktop {
-    display: none;
-  }
-
-  .studio {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(210px, 41dvh) minmax(0, 1fr);
-  }
-
-  .stage-area {
-    order: -1;
-    padding: 0.75rem 0.75rem 2.7rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .card-canvas {
-    max-height: calc(41dvh - 3.5rem);
-  }
-
-  .stage-bar {
-    bottom: 0.45rem;
-    padding: 0.22rem 0.4rem;
-  }
-
-  .dim-badge {
-    font-size: 0.68rem;
-    padding: 0 0.38rem;
-  }
-
-  .inspector {
-    border-right: none;
-  }
-
-  .inspector-footer {
-    display: none;
-  }
-
-  .toast-region {
-    right: 50%;
-    transform: translateX(50%);
-    bottom: 0.75rem;
-    align-items: center;
-  }
-}
-
-@media (max-width: 440px) {
-  .template-grid,
-  .ratio-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .color-pair {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   10. REDUCED MOTION
-   -------------------------------------------------------------------------- */
-@media (prefers-reduced-motion: reduce) {
-  .omni-spinner {
-    animation-duration: 1.5s;
-  }
-
-  .modal,
-  .backdrop,
-  .toast,
-  .swatch-btn {
-    transition-duration: 0.01ms !important;
-  }
-}
+<!doctype html>
+<html lang="en" data-workspace="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>LyricsCard — Music Quote &amp; Lyrics Card Studio</title>
+
+    <!-- Primary SEO Meta Tags -->
+    <meta
+      name="description"
+      content="Create crisp Spotify-style and editorial lyrics cards in seconds. Search songs or drop Spotify, Apple Music, and YouTube links, pick real lyrics, auto-extract album colors, and export high-DPI PNGs with zero watermarks."
+    />
+    <meta
+      name="keywords"
+      content="lyrics card maker, spotify lyrics card generator, song quote maker, instagram story lyrics, album cover quote card, aesthetic lyrics image, hindi lyrics card, music quote studio"
+    />
+    <meta name="author" content="Chinmay Jha" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" id="themeColorMeta" content="#0d0e11" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="application-name" content="LyricsCard" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="LyricsCard" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="canonical" href="https://lyrics.chinmayjha.tech/" />
+
+    <!-- PWA Manifest & Icons -->
+    <link rel="manifest" href="./config/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg" />
+    <link rel="icon" type="image/png" href="./assets/icons/favicon.png" />
+    <link rel="apple-touch-icon" href="./assets/icons/favicon.png" />
+    <link rel="mask-icon" href="./assets/icons/favicon.svg" color="#34d399" />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://lyrics.chinmayjha.tech/" />
+    <meta property="og:site_name" content="LyricsCard" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:title"
+      content="LyricsCard — Music Quote &amp; Lyrics Card Studio"
+    />
+    <meta
+      property="og:description"
+      content="Paste a Spotify, Apple Music, or YouTube link, tap the lyrics you love, auto-match album colors, and export crisp PNG/JPG cards for Stories, X, and Square posts."
+    />
+    <meta
+      property="og:image"
+      content="https://lyrics.chinmayjha.tech/assets/icons/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="LyricsCard — Music Quote and Lyrics Card Studio"
+    />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@Itschinmayjha" />
+    <meta
+      name="twitter:title"
+      content="LyricsCard — Music Quote &amp; Lyrics Card Studio"
+    />
+    <meta
+      name="twitter:description"
+      content="Turn any song lyric into a crisp social card. Live song &amp; link lookup, 5 templates, auto cover colors, and pixel-perfect Canvas export."
+    />
+    <meta
+      name="twitter:image"
+      content="https://lyrics.chinmayjha.tech/assets/icons/og-image.png"
+    />
+
+    <!-- Early Boot: Restore workspace theme before first paint -->
+    <script>
+      (function () {
+        try {
+          var ws = localStorage.getItem("lyricscard_workspace_v2");
+          if (ws === "light") {
+            document.documentElement.setAttribute("data-workspace", "light");
+            var meta = document.getElementById("themeColorMeta");
+            if (meta) meta.setAttribute("content", "#f4f3ef");
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Typography (UI + Card Styles + Full Devanagari / Hindi Support) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="./assets/css/styles.css" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "LyricsCard",
+        "description": "Free online music quote and lyrics card studio with song search, Spotify/Apple Music/YouTube link lookup, album color extraction, 5 templates, and crisp Canvas PNG/JPG export.",
+        "url": "https://lyrics.chinmayjha.tech/",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "en-US",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Chinmay Jha",
+          "url": "https://chinmayjha.tech"
+        },
+        "image": "https://lyrics.chinmayjha.tech/assets/icons/og-image.png"
+      }
+    </script>
+  </head>
+  <body>
+    <!-- ==================== TOP STUDIO BAR ==================== -->
+    <header class="topbar">
+      <a href="./" class="brand" aria-label="LyricsCard Studio Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
+        </span>
+        <h1 class="brand-text" style="font-size: inherit; font-weight: inherit">
+          LyricsCard
+        </h1>
+      </a>
+
+      <!-- Omni-Search Bar: Song Name OR Spotify / Apple Music / YouTube Link -->
+      <div class="omni-wrap" id="omniWrap">
+        <div class="omni-box">
+          <span class="omni-icon" aria-hidden="true">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </span>
+          <input
+            type="search"
+            id="omniInput"
+            class="omni-input"
+            placeholder="Search song or paste Spotify, Apple Music, YouTube link…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search song or paste music link"
+            aria-autocomplete="list"
+            aria-controls="searchDropdown"
+            aria-expanded="false"
+          />
+          <span
+            id="omniSpinner"
+            class="omni-spinner"
+            hidden
+            aria-hidden="true"
+          ></span>
+          <button
+            type="button"
+            id="omniClearBtn"
+            class="omni-clear"
+            aria-label="Clear search"
+            hidden
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+          <span class="omni-kbd" aria-hidden="true">/</span>
+        </div>
+
+        <div
+          id="searchDropdown"
+          class="search-dropdown"
+          role="listbox"
+          aria-label="Song search results"
+          hidden
+        >
+          <div class="search-dropdown-head">
+            <span id="searchStatusText">Matches</span>
+            <span class="mono">Esc to close</span>
+          </div>
+          <div id="searchResultsList" class="search-list"></div>
+        </div>
+      </div>
+
+      <!-- Topbar Actions -->
+      <div class="topbar-actions">
+        <button
+          type="button"
+          id="workspaceThemeBtn"
+          class="icon-btn"
+          aria-label="Switch studio light or dark theme"
+          title="Toggle Studio Light / Dark"
+        >
+          <svg
+            id="wsIconSun"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            />
+          </svg>
+          <svg
+            id="wsIconMoon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            hidden
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="helpBtn"
+          class="icon-btn"
+          aria-label="Shortcuts and tips"
+          title="Shortcuts &amp; Tips (?)"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="copyBtn"
+          class="btn btn--secondary"
+          title="Copy card image to clipboard (Ctrl/Cmd + Shift + C)"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span class="btn-label-desktop">Copy</span>
+        </button>
+
+        <button
+          type="button"
+          id="shareBtn"
+          class="icon-btn"
+          aria-label="Share card image"
+          title="Share Card"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="downloadBtn"
+          class="btn btn--primary"
+          title="Download high-res image (Ctrl/Cmd + S)"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span id="downloadBtnText">Export</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== STUDIO TWO-COLUMN WORKSPACE ==================== -->
+    <div class="studio">
+      <!-- LEFT INSPECTOR SIDEBAR -->
+      <aside class="inspector" aria-label="Card customization controls">
+        <nav
+          class="inspector-tabs"
+          role="tablist"
+          aria-label="Inspector sections"
+        >
+          <button
+            type="button"
+            class="tab-btn is-active"
+            role="tab"
+            data-tab="content"
+            aria-selected="true"
+            aria-controls="tab-content"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20h9" />
+              <path
+                d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
+              />
+            </svg>
+            <span>Content</span>
+          </button>
+
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            data-tab="style"
+            aria-selected="false"
+            aria-controls="tab-style"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+              <path
+                d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"
+              />
+            </svg>
+            <span>Style</span>
+          </button>
+
+          <button
+            type="button"
+            class="tab-btn"
+            role="tab"
+            data-tab="layout"
+            aria-selected="false"
+            aria-controls="tab-layout"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <line x1="9" y1="21" x2="9" y2="9" />
+            </svg>
+            <span>Layout</span>
+          </button>
+        </nav>
+
+        <div class="inspector-scroll">
+          <!-- ==================== TAB 1: CONTENT ==================== -->
+          <section id="tab-content" class="tab-panel" role="tabpanel">
+            <!-- Tap-to-Select LRCLIB Lyrics Picker (Shown automatically on song fetch) -->
+            <div id="lyricsPickerBox" class="lyrics-picker" hidden>
+              <div class="lyrics-picker-head">
+                <span id="lyricsPickerTitle">Tap lines to add to card</span>
+                <button
+                  type="button"
+                  id="closeLyricsPickerBtn"
+                  class="btn btn--sm btn--subtle"
+                  style="color: inherit; border-color: transparent"
+                >
+                  Hide
+                </button>
+              </div>
+              <div id="lyricsPickerList" class="lyrics-picker-list"></div>
+              <div class="lyrics-picker-foot">
+                <span id="lyricsPickerCount" class="mono">0 / 8 selected</span>
+                <button
+                  type="button"
+                  id="clearPickedLinesBtn"
+                  class="btn btn--sm btn--subtle"
+                >
+                  Clear picks
+                </button>
+              </div>
+            </div>
+
+            <!-- Track Metadata -->
+            <div class="section-block">
+              <div class="section-head">
+                <span class="section-label">Track Info</span>
+                <button
+                  type="button"
+                  id="fetchLyricsBtn"
+                  class="btn btn--sm btn--accent"
+                  title="Look up lyrics for this song title and artist"
+                >
+                  Find Lyrics
+                </button>
+              </div>
+
+              <div class="field-grid-2">
+                <div class="field">
+                  <label for="songInput" class="field-label">Song</label>
+                  <input
+                    type="text"
+                    id="songInput"
+                    class="input"
+                    placeholder="Song title"
+                    maxlength="90"
+                  />
+                </div>
+                <div class="field">
+                  <label for="artistInput" class="field-label">Artist</label>
+                  <input
+                    type="text"
+                    id="artistInput"
+                    class="input"
+                    placeholder="Artist name"
+                    maxlength="90"
+                  />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="albumInput" class="field-label"
+                  >Album / Note
+                  <span style="color: var(--ink-muted); font-weight: 400"
+                    >(optional)</span
+                  ></label
+                >
+                <input
+                  type="text"
+                  id="albumInput"
+                  class="input"
+                  placeholder="Album title or release year"
+                  maxlength="90"
+                />
+              </div>
+            </div>
+
+            <!-- Album Artwork -->
+            <div class="section-block">
+              <span class="section-label">Cover Artwork</span>
+              <div class="cover-row">
+                <img
+                  id="coverThumb"
+                  class="cover-thumb"
+                  alt="Selected album cover preview"
+                  src=""
+                />
+                <div class="cover-controls">
+                  <div class="cover-btn-row">
+                    <button
+                      type="button"
+                      id="uploadCoverBtn"
+                      class="btn btn--sm btn--secondary"
+                    >
+                      Upload
+                    </button>
+                    <button
+                      type="button"
+                      id="removeCoverBtn"
+                      class="btn btn--sm btn--subtle"
+                    >
+                      Clear
+                    </button>
+                    <input
+                      type="file"
+                      id="coverFileInput"
+                      accept="image/*"
+                      hidden
+                    />
+                  </div>
+                  <span class="cover-hint"
+                    >Drag &amp; drop an image or press Ctrl+V anywhere</span
+                  >
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="coverUrlInput" class="sr-only"
+                  >Album cover image URL</label
+                >
+                <input
+                  type="url"
+                  id="coverUrlInput"
+                  class="input"
+                  placeholder="Or paste direct image URL…"
+                />
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Lyrics Editor + Smart Cleaner -->
+            <div class="section-block">
+              <div class="section-head">
+                <span class="section-label">Lyrics</span>
+                <div class="section-actions">
+                  <button
+                    type="button"
+                    id="cleanLyricsBtn"
+                    class="btn btn--sm btn--subtle"
+                    title="Strip [Chorus], timestamps &amp; extra blank lines"
+                  >
+                    Clean Paste
+                  </button>
+                  <button
+                    type="button"
+                    id="sampleCardBtn"
+                    class="btn btn--sm btn--subtle"
+                    title="Load another sample card"
+                  >
+                    Sample
+                  </button>
+                </div>
+              </div>
+              <label for="lyricsInput" class="sr-only">Lyrics text</label>
+              <textarea
+                id="lyricsInput"
+                class="textarea"
+                rows="5"
+                placeholder="Write or paste your favorite lines here…"
+              ></textarea>
+            </div>
+
+            <!-- Line Spotlight / Highlight Selector -->
+            <div id="spotlightSection" class="section-block">
+              <div class="section-head">
+                <span class="section-label">Spotlight Punchlines</span>
+                <button
+                  type="button"
+                  id="clearSpotlightBtn"
+                  class="btn btn--sm btn--subtle"
+                  hidden
+                >
+                  Reset
+                </button>
+              </div>
+              <div id="spotlightList" class="spotlight-list"></div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 2: STYLE ==================== -->
+          <section id="tab-style" class="tab-panel" role="tabpanel" hidden>
+            <!-- 5 Card Templates -->
+            <div class="section-block">
+              <span class="section-label">Template</span>
+              <div
+                id="templateGrid"
+                class="template-grid"
+                role="radiogroup"
+                aria-label="Card templates"
+              ></div>
+            </div>
+
+            <!-- Background Mode -->
+            <div class="section-block">
+              <span class="section-label">Backdrop</span>
+              <div
+                class="seg-control"
+                role="group"
+                aria-label="Background style"
+              >
+                <button type="button" class="seg-btn" data-bg-mode="solid">
+                  Solid
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn is-active"
+                  data-bg-mode="gradient"
+                >
+                  Gradient
+                </button>
+                <button type="button" class="seg-btn" data-bg-mode="blur">
+                  Blur Art
+                </button>
+              </div>
+            </div>
+
+            <!-- Auto-Extracted Album Cover Swatches -->
+            <div id="extractedPaletteBlock" class="section-block" hidden>
+              <div class="section-head">
+                <span class="section-label">From Album Cover</span>
+                <button
+                  type="button"
+                  id="autoMatchCoverBtn"
+                  class="btn btn--sm btn--accent"
+                >
+                  Auto Match
+                </button>
+              </div>
+              <div id="extractedSwatches" class="swatch-grid"></div>
+            </div>
+
+            <!-- Curated Palettes -->
+            <div class="section-block">
+              <span class="section-label">Color Presets</span>
+              <div id="presetSwatches" class="swatch-grid"></div>
+            </div>
+
+            <!-- Custom Color Pickers -->
+            <div class="section-block">
+              <span class="section-label">Custom Colors</span>
+              <div class="color-pair">
+                <label class="color-chip" title="Primary background color">
+                  <input type="color" id="bgColorInput" value="#1e2430" />
+                  <span>Base</span>
+                </label>
+                <label class="color-chip" title="Secondary gradient color">
+                  <input type="color" id="bgColor2Input" value="#0f1219" />
+                  <span>Accent</span>
+                </label>
+                <label class="color-chip" title="Text color">
+                  <input type="color" id="textColorInput" value="#f8fafc" />
+                  <span>Text</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Typography Presets (Includes Devanagari / Hindi) -->
+            <div class="section-block">
+              <span class="section-label">Typography</span>
+              <div
+                id="fontGrid"
+                class="font-grid"
+                role="radiogroup"
+                aria-label="Card fonts"
+              ></div>
+            </div>
+
+            <!-- Text Alignment -->
+            <div class="section-block">
+              <span class="section-label">Alignment</span>
+              <div
+                class="seg-control"
+                role="group"
+                aria-label="Lyrics alignment"
+              >
+                <button
+                  type="button"
+                  class="seg-btn is-active"
+                  data-align="left"
+                >
+                  Left
+                </button>
+                <button type="button" class="seg-btn" data-align="center">
+                  Center
+                </button>
+                <button type="button" class="seg-btn" data-align="right">
+                  Right
+                </button>
+              </div>
+            </div>
+
+            <!-- Font Size & Line Spacing -->
+            <div class="section-block">
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="fontSizeRange">Lyric Size</label>
+                  <span id="fontSizeVal" class="slider-val">44px</span>
+                </div>
+                <input
+                  type="range"
+                  id="fontSizeRange"
+                  class="range-input"
+                  min="26"
+                  max="76"
+                  step="1"
+                  value="44"
+                />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="lineHeightRange">Line Spacing</label>
+                  <span id="lineHeightVal" class="slider-val">1.35×</span>
+                </div>
+                <input
+                  type="range"
+                  id="lineHeightRange"
+                  class="range-input"
+                  min="1.1"
+                  max="1.8"
+                  step="0.05"
+                  value="1.35"
+                />
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 3: LAYOUT & EXPORT ==================== -->
+          <section id="tab-layout" class="tab-panel" role="tabpanel" hidden>
+            <!-- Social Aspect Ratios -->
+            <div class="section-block">
+              <span class="section-label">Canvas Aspect Ratio</span>
+              <div
+                id="ratioGrid"
+                class="ratio-grid"
+                role="radiogroup"
+                aria-label="Aspect ratio"
+              ></div>
+            </div>
+
+            <!-- Geometry & Texture Sliders -->
+            <div class="section-block">
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="paddingRange">Card Padding</label>
+                  <span id="paddingVal" class="slider-val">64px</span>
+                </div>
+                <input
+                  type="range"
+                  id="paddingRange"
+                  class="range-input"
+                  min="32"
+                  max="120"
+                  step="2"
+                  value="64"
+                />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="radiusRange">Corner Radius</label>
+                  <span id="radiusVal" class="slider-val">32px</span>
+                </div>
+                <input
+                  type="range"
+                  id="radiusRange"
+                  class="range-input"
+                  min="0"
+                  max="64"
+                  step="2"
+                  value="32"
+                />
+              </div>
+
+              <div class="slider-field" id="blurSliderField">
+                <div class="slider-meta">
+                  <label for="blurRange">Backdrop Blur</label>
+                  <span id="blurVal" class="slider-val">42px</span>
+                </div>
+                <input
+                  type="range"
+                  id="blurRange"
+                  class="range-input"
+                  min="8"
+                  max="90"
+                  step="2"
+                  value="42"
+                />
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="grainRange">Film Grain</label>
+                  <span id="grainVal" class="slider-val">18%</span>
+                </div>
+                <input
+                  type="range"
+                  id="grainRange"
+                  class="range-input"
+                  min="0"
+                  max="60"
+                  step="2"
+                  value="18"
+                />
+              </div>
+            </div>
+
+            <!-- Card Element Toggles -->
+            <div class="section-block">
+              <span class="section-label">Elements</span>
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <span>
+                    Album Artwork
+                    <span class="toggle-sub"
+                      >Display square cover art on card</span
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    id="toggleCover"
+                    class="switch-input"
+                    checked
+                  />
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    Playback Scrubber
+                    <span class="toggle-sub"
+                      >Minimal progress bar &amp; time stamps</span
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    id="togglePlayerBar"
+                    class="switch-input"
+                  />
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    Editorial Quote Mark
+                    <span class="toggle-sub"
+                      >Oversized opening quote glyph</span
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    id="toggleQuotes"
+                    class="switch-input"
+                  />
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+
+                <label class="toggle-row">
+                  <span>
+                    Inner Card Frame
+                    <span class="toggle-sub"
+                      >Float card inside social canvas ratios</span
+                    >
+                  </span>
+                  <input
+                    type="checkbox"
+                    id="toggleOuterFrame"
+                    class="switch-input"
+                    checked
+                  />
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Optional Footer Credit (Zero Forced Watermark) -->
+            <div class="section-block">
+              <span class="section-label">Footer Credit</span>
+              <div
+                class="seg-control"
+                role="group"
+                aria-label="Footer credit mode"
+              >
+                <button
+                  type="button"
+                  class="seg-btn is-active"
+                  data-credit-mode="none"
+                >
+                  None
+                </button>
+                <button type="button" class="seg-btn" data-credit-mode="brand">
+                  LyricsCard
+                </button>
+                <button type="button" class="seg-btn" data-credit-mode="custom">
+                  Custom
+                </button>
+              </div>
+
+              <div id="customCreditField" class="field" hidden>
+                <label for="customCreditInput" class="sr-only"
+                  >Custom credit text</label
+                >
+                <input
+                  type="text"
+                  id="customCreditInput"
+                  class="input"
+                  placeholder="@yourhandle or custom caption"
+                  maxlength="48"
+                />
+              </div>
+            </div>
+
+            <!-- Export Format & Resolution -->
+            <div class="section-block">
+              <span class="section-label">Export Output</span>
+              <div class="field-grid-2">
+                <div
+                  class="seg-control"
+                  role="group"
+                  aria-label="Export file format"
+                >
+                  <button
+                    type="button"
+                    class="seg-btn is-active"
+                    data-export-format="png"
+                  >
+                    PNG
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-export-format="jpg"
+                  >
+                    JPG
+                  </button>
+                </div>
+                <div
+                  class="seg-control"
+                  role="group"
+                  aria-label="Export resolution scale"
+                >
+                  <button type="button" class="seg-btn" data-export-scale="1">
+                    1×
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn is-active"
+                    data-export-scale="2"
+                  >
+                    2×
+                  </button>
+                  <button type="button" class="seg-btn" data-export-scale="3">
+                    3×
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="resetCardBtn"
+                class="btn btn--subtle"
+                style="width: 100%; margin-top: 0.2rem"
+              >
+                Reset Card to Defaults
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Inspector Footer -->
+        <footer class="inspector-footer">
+          <span
+            >Built by
+            <a
+              href="https://chinmayjha.tech"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: var(--ink); font-weight: 600"
+              >Chinmay</a
+            ></span
+          >
+          <div style="display: flex; align-items: center; gap: 0.55rem">
+            <button
+              type="button"
+              id="installAppBtn"
+              class="btn btn--sm btn--subtle"
+              hidden
+            >
+              Install
+            </button>
+            <a
+              href="https://github.com/chinmayjha/lyricscard"
+              target="_blank"
+              rel="noopener noreferrer"
+              >GitHub</a
+            >
+          </div>
+        </footer>
+      </aside>
+
+      <!-- RIGHT LIVE CANVAS ARTBOARD -->
+      <main id="stageArea" class="stage-area" aria-label="Live card preview">
+        <div class="canvas-frame">
+          <canvas
+            id="cardCanvas"
+            class="card-canvas"
+            aria-label="Live rendered lyrics card"
+          ></canvas>
+        </div>
+
+        <!-- Drag & Drop Cover Overlay -->
+        <div class="drop-overlay" aria-hidden="true">
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+          <div class="drop-overlay-title">Drop Cover Artwork</div>
+          <div class="drop-overlay-sub">Colors will auto-extract instantly</div>
+        </div>
+
+        <!-- Floating Bottom Stage Toolbar -->
+        <div class="stage-bar">
+          <span id="dimBadge" class="dim-badge">1080 × 1080 · 2×</span>
+          <span class="stage-sep" aria-hidden="true"></span>
+          <button
+            type="button"
+            id="stageAutoColorBtn"
+            class="stage-pill-btn"
+            title="Match card colors to album cover"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"
+              />
+            </svg>
+            <span>Match Cover</span>
+          </button>
+          <button
+            type="button"
+            id="stageShuffleBtn"
+            class="stage-pill-btn"
+            title="Cycle a curated sample card"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="16 3 21 3 21 8" />
+              <line x1="4" y1="20" x2="21" y2="3" />
+              <polyline points="21 16 21 21 16 21" />
+              <line x1="15" y1="15" x2="21" y2="21" />
+              <line x1="4" y1="4" x2="9" y2="9" />
+            </svg>
+            <span>Sample</span>
+          </button>
+        </div>
+      </main>
+    </div>
+
+    <!-- Shared Modal Backdrop -->
+    <div id="backdrop" class="backdrop" aria-hidden="true"></div>
+
+    <!-- ==================== SHORTCUTS & TIPS MODAL ==================== -->
+    <div
+      id="helpModal"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="helpModalTitle"
+      aria-hidden="true"
+      tabindex="-1"
+    >
+      <div class="modal-header">
+        <h2 id="helpModalTitle" class="modal-title">
+          Shortcuts &amp; Studio Tips
+        </h2>
+        <button
+          type="button"
+          class="icon-btn"
+          data-close-modal
+          aria-label="Close modal"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p>
+          <strong style="color: var(--ink)"
+            >Omni-Search &amp; Link Drop:</strong
+          >
+          Type any song or artist—or paste a
+          <strong style="color: var(--ink)">Spotify</strong>,
+          <strong style="color: var(--ink)">Apple Music</strong>,
+          <strong style="color: var(--ink)">YouTube</strong>, or
+          <strong style="color: var(--ink)">YouTube Music</strong> link—to pull
+          crisp cover art and clickable lyrics automatically.
+        </p>
+        <p>
+          <strong style="color: var(--ink)">Instant Cover Import:</strong> Drag
+          &amp; drop any image onto the artboard or press <kbd>Ctrl</kbd>+<kbd
+            >V</kbd
+          >
+          to paste a screenshot or album cover straight from your clipboard.
+        </p>
+        <p>
+          <strong style="color: var(--ink)">Smart Lyrics Tools:</strong> Use
+          <strong>Clean Paste</strong> to strip <code>[Chorus]</code> tags and
+          <code>[01:24]</code> timestamps, and click lines under
+          <strong>Spotlight Punchlines</strong> to highlight your favorite line.
+        </p>
+
+        <div class="shortcut-grid">
+          <span>Focus Song / Link Search</span>
+          <span class="kbd-group"><kbd>/</kbd></span>
+
+          <span>Export Card Image</span>
+          <span class="kbd-group"><kbd>Ctrl</kbd><kbd>S</kbd></span>
+
+          <span>Copy PNG to Clipboard</span>
+          <span class="kbd-group"
+            ><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>C</kbd></span
+          >
+
+          <span>Paste Cover From Clipboard</span>
+          <span class="kbd-group"><kbd>Ctrl</kbd><kbd>V</kbd></span>
+
+          <span>Open Shortcuts</span>
+          <span class="kbd-group"><kbd>?</kbd></span>
+        </div>
+
+        <p style="font-size: 0.75rem; color: var(--ink-muted)">
+          Everything renders 100% locally via HTML5 Canvas. Zero accounts, zero
+          forced watermarks.
+        </p>
+      </div>
+    </div>
+
+    <!-- Toast & Screen Reader Regions -->
+    <div
+      id="toastRegion"
+      class="toast-region"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+    <div
+      id="srAnnouncer"
+      class="sr-only"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+
+    <!-- Modular Studio Scripts (No bundler needed) -->
+    <script src="./assets/js/presets.js" defer></script>
+    <script src="./assets/js/search.js" defer></script>
+    <script src="./assets/js/renderer.js" defer></script>
+    <script src="./assets/js/app.js" defer></script>
+  </body>
+</html>
