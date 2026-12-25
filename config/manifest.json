@@ -1,0 +1,29 @@
+{
+  "id": "../",
+  "name": "LyricsCard — Music Quote & Lyrics Card Studio",
+  "short_name": "LyricsCard",
+  "description": "Create crisp Spotify-style and editorial lyrics cards with live song and link search, tap-to-select lyrics, auto album-art color extraction, 5 templates, and high-DPI PNG/JPG export.",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0e11",
+  "theme_color": "#0d0e11",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": ["design", "music", "utilities"],
+  "icons": [
+    {
+      "src": "../assets/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "../assets/icons/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

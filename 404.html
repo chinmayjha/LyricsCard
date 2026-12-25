@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en" data-workspace="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>404 — Track Not Found | LyricsCard</title>
+
+    <meta
+      name="description"
+      content="The page you requested could not be found on LyricsCard."
+    />
+    <meta name="robots" content="noindex, follow" />
+    <meta name="theme-color" id="themeColorMeta" content="#0d0e11" />
+    <meta name="color-scheme" content="dark light" />
+
+    <!-- Root-relative icon paths so nested broken routes still render cleanly -->
+    <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+    <link rel="icon" type="image/png" href="/assets/icons/favicon.png" />
+    <link rel="canonical" href="https://lyrics.chinmayjha.tech/" />
+
+    <!-- Match saved Dark Charcoal / Studio Paper theme before first paint -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("lyricscard_workspace_v2") === "light") {
+            document.documentElement.setAttribute("data-workspace", "light");
+            var meta = document.getElementById("themeColorMeta");
+            if (meta) meta.setAttribute("content", "#f4f3ef");
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --font-ui:
+          "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+          Roboto, sans-serif;
+        --font-display: "Space Grotesk", var(--font-ui);
+        --font-mono:
+          "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+        --bg-artboard: #0a0b0e;
+        --artboard-dot: rgba(255, 255, 255, 0.065);
+        --surface: #14161a;
+        --surface-elevated: #1b1e24;
+        --surface-hover: #22262f;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.16);
+
+        --ink: #f4f4f6;
+        --ink-secondary: #9fa5b4;
+        --ink-muted: #6c7280;
+
+        --btn-primary-bg: #f4f4f6;
+        --btn-primary-hover: #ffffff;
+        --btn-primary-ink: #0d0e11;
+        --accent: #34d399;
+        --accent-soft: rgba(52, 211, 153, 0.13);
+        --accent-border: rgba(52, 211, 153, 0.34);
+
+        --shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+      }
+
+      html[data-workspace="light"] {
+        --bg-artboard: #eceae4;
+        --artboard-dot: rgba(24, 24, 27, 0.08);
+        --surface: #ffffff;
+        --surface-elevated: #f6f5f1;
+        --surface-hover: #eeece6;
+        --border: rgba(24, 24, 27, 0.09);
+        --border-strong: rgba(24, 24, 27, 0.18);
+
+        --ink: #16171a;
+        --ink-secondary: #555863;
+        --ink-muted: #848894;
+
+        --btn-primary-bg: #16171a;
+        --btn-primary-hover: #27292e;
+        --btn-primary-ink: #ffffff;
+        --accent: #059669;
+        --accent-soft: rgba(5, 150, 105, 0.11);
+        --accent-border: rgba(5, 150, 105, 0.3);
+
+        --shadow: 0 24px 60px rgba(18, 19, 22, 0.12);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font-ui);
+        color: var(--ink);
+        background-color: var(--bg-artboard);
+        background-image: radial-gradient(
+          var(--artboard-dot) 1.1px,
+          transparent 1.1px
+        );
+        background-size: 20px 20px;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem
+          max(1.25rem, env(safe-area-inset-bottom));
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .topbar {
+        width: 100%;
+        max-width: 880px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        font-family: var(--font-display);
+        font-size: 0.98rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--btn-primary-bg);
+        color: var(--btn-primary-ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.42rem;
+        padding: 0.28rem 0.72rem;
+        border-radius: 9999px;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-border);
+        color: var(--accent);
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 480px;
+        margin: 2rem 0;
+        padding: 2.25rem;
+        border-radius: 22px;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+      }
+
+      .cover-tile {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        background: var(--surface-elevated);
+        border: 1px solid var(--border-strong);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .track-title {
+        font-family: var(--font-display);
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .track-sub {
+        font-size: 0.82rem;
+        color: var(--ink-secondary);
+        margin-top: 0.14rem;
+      }
+
+      .lyric-quote {
+        font-family: var(--font-display);
+        font-size: clamp(1.35rem, 4.5vw, 1.75rem);
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.025em;
+      }
+
+      .lyric-quote span {
+        display: block;
+        color: var(--ink-muted);
+        font-size: 0.92rem;
+        font-family: var(--font-ui);
+        font-weight: 500;
+        line-height: 1.55;
+        letter-spacing: 0;
+        margin-top: 0.6rem;
+      }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        padding-top: 0.35rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+        padding: 0 1.2rem;
+        border-radius: 10px;
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition:
+          background-color 140ms ease,
+          transform 120ms ease;
+      }
+
+      .btn:active {
+        transform: scale(0.97);
+      }
+
+      .btn-primary {
+        background: var(--btn-primary-bg);
+        color: var(--btn-primary-ink);
+      }
+
+      .btn-primary:hover {
+        background: var(--btn-primary-hover);
+      }
+
+      .btn-secondary {
+        background: var(--surface-elevated);
+        border-color: var(--border-strong);
+        color: var(--ink);
+      }
+
+      .btn-secondary:hover {
+        background: var(--surface-hover);
+      }
+
+      footer {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: var(--ink-muted);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 480px) {
+        .card {
+          padding: 1.65rem 1.35rem;
+        }
+        .actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="brand" aria-label="LyricsCard Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
+        </span>
+        <span>LyricsCard</span>
+      </a>
+      <span class="status-pill">ERROR 404</span>
+    </header>
+
+    <main class="card">
+      <div class="card-header">
+        <div class="cover-tile" aria-hidden="true">404</div>
+        <div>
+          <h1 class="track-title">Track Not Found</h1>
+          <p class="track-sub">Missing Verse · Side B</p>
+        </div>
+      </div>
+
+      <div class="lyric-quote">
+        “Looks like this line was cut from the final mix.”
+        <span
+          >The link you opened doesn’t exist or may have moved. Head back to the
+          studio to design a fresh card.</span
+        >
+      </div>
+
+      <div class="actions">
+        <a href="/" class="btn btn-primary">Open LyricsCard Studio</a>
+        <button type="button" id="goBackBtn" class="btn btn-secondary">
+          Go Back
+        </button>
+      </div>
+    </main>
+
+    <footer>lyrics.chinmayjha.tech</footer>
+
+    <script>
+      (function () {
+        var btn = document.getElementById("goBackBtn");
+        if (btn) {
+          btn.addEventListener("click", function () {
+            if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              window.location.href = "/";
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
