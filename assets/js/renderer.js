@@ -1,7 +1,7 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Pure High-DPI HTML5 Canvas 2D Rendering & Export Engine
- * 5 Templates · Auto Cover Palette Extractor · Film Grain · 1×/2×/3× Export
+ * LYRICSCARD — Pure High-DPI HTML5 Canvas 2D Rendering & Export Engine (v2.1)
+ * 5 Templates · Worker CORS Cover Proxy · Auto Palette · Real Duration Bar
  * ==========================================================================
  */
 
@@ -13,7 +13,6 @@
   const { CONFIG, getRatioById, getFontById, pickReadableText } =
     window.LyricsCard.PRESETS;
 
-  // Image cache & reusable procedural film-grain tile
   const imageCache = new Map();
   let grainTileCanvas = null;
 
@@ -82,9 +81,13 @@
     return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
   }
 
-  /**
-   * Sample cover artwork pixels and generate 4 harmonious palettes.
-   */
+  function formatTime(totalSec) {
+    const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
   function extractPaletteFromImage(img) {
     if (!img || !img.naturalWidth || img._tainted) return [];
 
@@ -100,17 +103,12 @@
       const buckets = new Map();
 
       for (let i = 0; i < data.length; i += 4) {
-        const a = data[i + 3];
-        if (a < 180) continue;
+        if (data[i + 3] < 180) continue;
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
 
-        const qr = Math.round(r / 24) * 24;
-        const qg = Math.round(g / 24) * 24;
-        const qb = Math.round(b / 24) * 24;
-        const key = `${qr},${qg},${qb}`;
-
+        const key = `${Math.round(r / 24) * 24},${Math.round(g / 24) * 24},${Math.round(b / 24) * 24}`;
         let entry = buckets.get(key);
         if (!entry) {
           entry = { r: 0, g: 0, b: 0, count: 0 };
@@ -129,7 +127,6 @@
           const b = e.b / e.count;
           const sat = getSaturation(r, g, b);
           const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          // Favor balanced, non-muddy colors while keeping dominant presence
           const midBonus = 1 - Math.abs(lum - 0.45);
           const score = e.count * (0.65 + sat * 1.65) * (0.55 + midBonus * 0.7);
           return { r, g, b, count: e.count, sat, lum, score };
@@ -149,7 +146,6 @@
           (a, b) => b.sat * Math.sqrt(b.count) - a.sat * Math.sqrt(a.count),
         )[0] || dominant;
 
-      // 1. Deep Dominant (Rich streaming card tone)
       const deep1 =
         dominant.lum > 0.52
           ? shiftRgb(dominant, 0.48)
@@ -158,19 +154,16 @@
       const deepHex1 = rgbToHex(deep1.r, deep1.g, deep1.b);
       const deepHex2 = rgbToHex(deep2.r, deep2.g, deep2.b);
 
-      // 2. Vibrant Cover Gradient
       const vib1 = vibrant.lum > 0.72 ? shiftRgb(vibrant, 0.75) : vibrant;
       const vib2 = shiftRgb(dominant, 0.42);
       const vibHex1 = rgbToHex(vib1.r, vib1.g, vib1.b);
       const vibHex2 = rgbToHex(vib2.r, vib2.g, vib2.b);
 
-      // 3. Muted Dark Editorial
       const dark1 = mixRgb(dominant, { r: 16, g: 18, b: 24 }, 0.62);
       const dark2 = mixRgb(secondary, { r: 9, g: 11, b: 15 }, 0.76);
       const darkHex1 = rgbToHex(dark1.r, dark1.g, dark1.b);
       const darkHex2 = rgbToHex(dark2.r, dark2.g, dark2.b);
 
-      // 4. Soft Tinted Paper (Light card variant)
       const soft1 = mixRgb(dominant, { r: 246, g: 243, b: 238 }, 0.78);
       const soft2 = mixRgb(secondary, { r: 230, g: 224, b: 214 }, 0.74);
       const softHex1 = rgbToHex(soft1.r, soft1.g, soft1.b);
@@ -212,7 +205,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 2. SAFE CORS IMAGE LOADER
+  // 2. SAFE CORS IMAGE LOADER (WORKER /cover PROXY -> DIRECT CORS -> FALLBACK)
   // ------------------------------------------------------------------------
   function loadCoverImage(src) {
     const clean = String(src || "").trim();
@@ -223,18 +216,35 @@
     }
 
     const isLocalData = clean.startsWith("data:") || clean.startsWith("blob:");
+    const proxyFn = window.LyricsCard.SEARCH?.proxyCoverUrl;
+    const proxied = !isLocalData && proxyFn ? proxyFn(clean) : clean;
+
+    const candidates = [];
+    if (isLocalData) {
+      candidates.push({ url: clean, cors: false, tainted: false });
+    } else {
+      if (proxied && proxied !== clean) {
+        candidates.push({ url: proxied, cors: true, tainted: false });
+      }
+      candidates.push({ url: clean, cors: true, tainted: false });
+      candidates.push({ url: clean, cors: false, tainted: true });
+    }
 
     return new Promise((resolve) => {
-      const attempt = (withCors) => {
+      let idx = 0;
+
+      const tryNext = () => {
+        if (idx >= candidates.length) {
+          resolve(null);
+          return;
+        }
+        const cand = candidates[idx++];
         const img = new Image();
         img.decoding = "async";
-        if (withCors && !isLocalData) {
-          img.crossOrigin = "anonymous";
-        }
+        if (cand.cors) img.crossOrigin = "anonymous";
 
         img.onload = () => {
-          img._tainted = !withCors && !isLocalData;
-          // Bound cache size cleanly
+          img._tainted = cand.tainted;
           if (imageCache.size > 24) {
             const firstKey = imageCache.keys().next().value;
             imageCache.delete(firstKey);
@@ -243,19 +253,11 @@
           resolve(img);
         };
 
-        img.onerror = () => {
-          if (withCors && !isLocalData) {
-            // Retry without CORS so preview still shows even if remote host blocks CORS
-            attempt(false);
-          } else {
-            resolve(null);
-          }
-        };
-
-        img.src = clean;
+        img.onerror = () => tryNext();
+        img.src = cand.url;
       };
 
-      attempt(true);
+      tryNext();
     });
   }
 
@@ -351,7 +353,6 @@
     const mode = forceBlur ? "blur" : state.bgMode;
 
     if (mode === "blur" && img) {
-      // Base color under blur so edges never leak transparency
       ctx.fillStyle = state.bgColor;
       ctx.fillRect(x, y, w, h);
 
@@ -372,17 +373,14 @@
       );
       ctx.restore();
 
-      // Adaptive scrim ensuring legible typography over bright or busy artwork
       const textLum = getLuminance(state.textColor);
-      const scrimColor =
+      ctx.fillStyle =
         textLum > 0.45 ? "rgba(8, 10, 14, 0.42)" : "rgba(250, 248, 244, 0.46)";
-      ctx.fillStyle = scrimColor;
       ctx.fillRect(x, y, w, h);
     } else if (mode === "solid") {
       ctx.fillStyle = state.bgColor;
       ctx.fillRect(x, y, w, h);
     } else {
-      // Rich diagonal editorial gradient + subtle ambient bloom
       const grad = ctx.createLinearGradient(x, y, x + w * 0.9, y + h);
       grad.addColorStop(0, state.bgColor);
       grad.addColorStop(1, state.bgColor2 || state.bgColor);
@@ -407,7 +405,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 4. TYPOGRAPHY & MULTI-LINE TEXT WRAPPING (WITH SPOTLIGHT SUPPORT)
+  // 4. TYPOGRAPHY & MULTI-LINE TEXT WRAPPING (WITH LETTER SPACING & SPOTLIGHT)
   // ------------------------------------------------------------------------
   function makeFontString(
     fontObj,
@@ -420,13 +418,28 @@
     return `${italic ? "italic " : ""}${weight} ${Math.round(sizePx)}px ${fontObj.family}`;
   }
 
+  function applyLetterSpacing(ctx, fontObj) {
+    if ("letterSpacing" in ctx) {
+      ctx.letterSpacing = fontObj.letterSpacing || "0px";
+    }
+  }
+
+  function resetLetterSpacing(ctx) {
+    if ("letterSpacing" in ctx) {
+      ctx.letterSpacing = "0px";
+    }
+  }
+
   function wrapLyrics(ctx, rawText, maxWidth, fontObj, fontSize, spotlightSet) {
     const safeText =
       String(rawText || "").trim() || "Your favorite lyric goes here…";
     const paragraphs = safeText.replace(/\r\n?/g, "\n").split("\n");
     const hasSpotlight = spotlightSet && spotlightSet.size > 0;
 
+    ctx.save();
     ctx.font = makeFontString(fontObj, fontSize);
+    applyLetterSpacing(ctx, fontObj);
+
     const wrapped = [];
 
     paragraphs.forEach((para, paraIdx) => {
@@ -458,7 +471,6 @@
           current = candidate;
         } else {
           flush();
-          // Break single oversized token safely by grapheme/character
           if (ctx.measureText(word).width > maxWidth) {
             let chunk = "";
             for (const ch of Array.from(word)) {
@@ -483,6 +495,7 @@
       flush();
     });
 
+    ctx.restore();
     return wrapped;
   }
 
@@ -560,6 +573,7 @@
 
     ctx.save();
     ctx.font = makeFontString(fontObj, fontSize);
+    applyLetterSpacing(ctx, fontObj);
     ctx.textBaseline = "top";
 
     let alignX = x;
@@ -587,6 +601,7 @@
       y += lineStep;
     }
 
+    resetLetterSpacing(ctx);
     ctx.restore();
     return y;
   }
@@ -606,7 +621,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 5. SHARED CARD SUB-COMPONENTS (HEADER, PLAYER BAR, CREDIT, QUOTE MARK)
+  // 5. SHARED CARD SUB-COMPONENTS (HEADER, REAL-DURATION PLAYER BAR, CREDIT)
   // ------------------------------------------------------------------------
   function getCreditText(state) {
     if (state.creditMode === "brand") return CONFIG.brandCredit;
@@ -668,7 +683,6 @@
       );
       ctx.restore();
 
-      // Subtle hairline border around artwork
       ctx.strokeStyle = hexAlpha(textColor, 0.14);
       ctx.lineWidth = 1.5;
       roundRectPath(
@@ -700,36 +714,35 @@
     return blockH;
   }
 
-  function drawPlayerBar(ctx, x, y, w, textColor) {
+  function drawPlayerBar(ctx, x, y, w, textColor, durationSec = null) {
     ctx.save();
     const barY = y + 8;
     const barH = 6;
     const progress = 0.37;
+    const total =
+      Number.isFinite(durationSec) && durationSec > 15 ? durationSec : 214;
+    const elapsed = Math.round(total * progress);
 
-    // Track rail
     ctx.fillStyle = hexAlpha(textColor, 0.2);
     roundRectPath(ctx, x, barY, w, barH, 3);
     ctx.fill();
 
-    // Active progress fill
     const fillW = w * progress;
     ctx.fillStyle = hexAlpha(textColor, 0.88);
     roundRectPath(ctx, x, barY, fillW, barH, 3);
     ctx.fill();
 
-    // Scrubber dot
     ctx.beginPath();
     ctx.arc(x + fillW, barY + barH / 2, 7.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle time markers
     ctx.font = '600 17px "JetBrains Mono", monospace';
     ctx.fillStyle = hexAlpha(textColor, 0.56);
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
-    ctx.fillText("1:18", x, barY + 15);
+    ctx.fillText(formatTime(elapsed), x, barY + 15);
     ctx.textAlign = "right";
-    ctx.fillText("3:34", x + w, barY + 15);
+    ctx.fillText(formatTime(total), x + w, barY + 15);
 
     ctx.restore();
     return 44;
@@ -782,16 +795,18 @@
       return { width: ratio.width, height: ratio.height };
     }
 
-    // Dynamic "Auto" tight card height calculation
     const width = ratio.width; // 1080
     const pad = clamp(Number(state.padding) || 64, 32, 120);
     const fontObj = getFontById(state.fontId);
     const creditText = getCreditText(state);
 
     if (state.template === "polaroid") {
-      const frameW = width - pad * 1.4;
-      const innerW = frameW - 72;
-      const photoH = state.showCover && img ? Math.min(innerW * 0.72, 620) : 0;
+      const outerPad = Math.round(pad * 0.9);
+      const frameW = width - outerPad * 2;
+      const framePad = Math.round(clamp(pad * 0.72, 34, 72));
+      const innerW = frameW - framePad * 2;
+      const photoH =
+        state.showCover && img ? Math.round(Math.min(innerW * 0.72, 580)) : 0;
       const spotlightSet = new Set(state.spotlightLines || []);
       const fontSize = clamp((Number(state.fontSize) || 44) * 0.82, 24, 58);
       const lines = wrapLyrics(
@@ -808,12 +823,14 @@
         (fontObj.lineScale || 1);
       const textH = measureWrappedHeight(lines, step);
       const totalH =
-        pad * 1.4 +
-        36 +
+        outerPad * 2 +
+        framePad * 2 +
         photoH +
-        (photoH ? 42 : 0) +
+        (photoH ? 38 : 0) +
+        (state.showQuotes ? 34 : 0) +
         textH +
-        110 +
+        76 +
+        (state.showPlayerBar ? 58 : 0) +
         (creditText ? 34 : 0);
       return { width, height: clamp(Math.round(totalH), 640, 2200) };
     }
@@ -835,9 +852,9 @@
 
     let extraH = pad * 2 + 54;
     if (state.template === "vinyl") {
-      extraH += state.showCover && img ? 230 : 96;
+      extraH += state.showCover && img ? 270 : 96;
     } else if (state.template === "editorial") {
-      extraH += 140;
+      extraH += 144;
     } else {
       extraH += state.showCover && img ? 116 : 94;
     }
@@ -848,9 +865,6 @@
     return { width, height: clamp(Math.round(textH + extraH), 560, 2200) };
   }
 
-  /**
-   * Computes outer stage + inner card rectangle for fixed social aspect ratios.
-   */
   function getInnerCardRect(state, width, height) {
     const isAuto = state.ratio === "auto";
     const isPolaroid = state.template === "polaroid";
@@ -874,26 +888,22 @@
         (state.ratio === "story" ? 0.15 : state.ratio === "wide" ? 0.1 : 0.085),
     );
 
-    const cardW = width - marginX * 2;
-    const cardH = height - marginY * 2;
     return {
       framed: true,
       x: marginX,
       y: marginY,
-      w: cardW,
-      h: cardH,
+      w: width - marginX * 2,
+      h: height - marginY * 2,
       radius: clamp(Number(state.radius) || 32, 0, 64),
     };
   }
 
   function drawStageBackdrop(ctx, state, img, width, height) {
-    // Rich ambient canvas backdrop behind a floating framed card
     if (state.bgMode === "blur" && img) {
       drawBackdrop(ctx, state, img, 0, 0, width, height, 0, true);
       return;
     }
 
-    // Subtle deeper/harmonious stage wash so the floating card pops cleanly
     const c1 = hexToRgb(state.bgColor);
     const c2 = hexToRgb(state.bgColor2 || state.bgColor);
     const isLightCard = getLuminance(state.bgColor) > 0.52;
@@ -938,7 +948,6 @@
     drawBackdrop(ctx, state, img, rect.x, rect.y, rect.w, rect.h, rect.radius);
     drawGrain(ctx, rect.x, rect.y, rect.w, rect.h, rect.radius, state.grain);
 
-    // Subtle crisp inner highlight stroke
     ctx.save();
     roundRectPath(
       ctx,
@@ -986,7 +995,6 @@
       fontObj,
       Number(state.fontSize) || 44,
     );
-    // Vertically center lyrics nicely when extra room exists in fixed ratios
     const extraSpace = Math.max(0, availH - layout.totalHeight);
     const drawY =
       rect.framed || state.ratio !== "auto"
@@ -1017,7 +1025,14 @@
       bottomCursor -= 34;
     }
     if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
+      drawPlayerBar(
+        ctx,
+        ix,
+        bottomCursor - 42,
+        iw,
+        state.textColor,
+        state.durationSec,
+      );
     }
   }
 
@@ -1030,7 +1045,6 @@
     const fontObj = getFontById(state.fontId);
     const creditText = getCreditText(state);
 
-    // Full-bleed blurred album artwork (or luminous gradient) behind glass sheet
     drawBackdrop(
       ctx,
       state,
@@ -1067,7 +1081,6 @@
     ctx.fill();
     ctx.restore();
 
-    // Specular glass highlight sheen
     ctx.save();
     roundRectPath(ctx, gx, gy, gw, gh, gRad);
     ctx.clip();
@@ -1081,7 +1094,6 @@
     ctx.fillRect(gx, gy, gw, gh);
     ctx.restore();
 
-    // Crisp rim border
     ctx.save();
     roundRectPath(ctx, gx + 0.75, gy + 0.75, gw - 1.5, gh - 1.5, gRad);
     ctx.strokeStyle = glassBorder;
@@ -1103,9 +1115,8 @@
       state.textColor,
       82,
     );
-    const showBar = state.showPlayerBar || true; // Glass player showcases minimal scrubber if enabled or subtle divider
-    const barReserve = state.showPlayerBar ? 64 : 0;
-    const footerReserve = barReserve + (creditText ? 34 : 0);
+    const footerReserve =
+      (state.showPlayerBar ? 64 : 0) + (creditText ? 34 : 0);
 
     const lyricsTop = gy + pad + headerH + (state.showQuotes ? 50 : 38);
     const availH = Math.max(110, gy + gh - pad - footerReserve - lyricsTop);
@@ -1147,8 +1158,15 @@
       );
       bottomCursor -= 32;
     }
-    if (state.showPlayerBar && showBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
+    if (state.showPlayerBar) {
+      drawPlayerBar(
+        ctx,
+        ix,
+        bottomCursor - 42,
+        iw,
+        state.textColor,
+        state.durationSec,
+      );
     }
   }
 
@@ -1189,7 +1207,6 @@
     const iw = rect.w - pad * 2;
     const topY = rect.y + pad;
 
-    // Top editorial eyebrow strip
     ctx.save();
     ctx.font = '600 17px "JetBrains Mono", monospace';
     ctx.fillStyle = hexAlpha(state.textColor, 0.56);
@@ -1211,7 +1228,6 @@
       );
     }
 
-    // Fine editorial top rule
     ctx.strokeStyle = hexAlpha(state.textColor, 0.2);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1220,7 +1236,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Bottom colophon reserve
     const colophonH =
       92 + (state.showPlayerBar ? 54 : 0) + (creditText ? 30 : 0);
     const lyricsTop = topY + (state.showQuotes ? 86 : 62);
@@ -1250,7 +1265,6 @@
       state.textColor,
     );
 
-    // Bottom gallery colophon
     let footerBottom = rect.y + rect.h - pad;
     if (creditText) {
       drawCredit(
@@ -1278,66 +1292,59 @@
     drawTrackHeader(ctx, state, img, ix, colY, iw, state.textColor, 68);
 
     if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, colY - 68, iw, state.textColor);
+      drawPlayerBar(ctx, ix, colY - 68, iw, state.textColor, state.durationSec);
     }
   }
 
   // ------------------------------------------------------------------------
-  // TEMPLATE 4: POLAROID INSTANT FILM PRINT
+  // TEMPLATE 4: POLAROID INSTANT FILM PRINT (RESPECTS PADDING, QUOTES & BAR)
   // ------------------------------------------------------------------------
   function renderPolaroid(ctx, state, img, width, height) {
     const fontObj = getFontById(state.fontId);
     const creditText = getCreditText(state);
+    const pad = clamp(Number(state.padding) || 64, 32, 120);
 
-    // Warm/harmonious backdrop behind the physical instant-film print
     drawBackdrop(ctx, state, img, 0, 0, width, height, 0);
     drawGrain(ctx, 0, 0, width, height, 0, state.grain);
 
+    const isAuto = state.ratio === "auto";
     const isWide = state.ratio === "wide";
-    const frameW = Math.min(width * (isWide ? 0.48 : 0.82), 860);
-    const frameH = Math.min(
-      height * 0.84,
-      isWide ? height * 0.86 : frameW * 1.24,
-    );
+
+    let frameW;
+    let frameH;
+    if (isAuto) {
+      const outerPad = Math.round(pad * 0.9);
+      frameW = width - outerPad * 2;
+      frameH = height - outerPad * 2;
+    } else {
+      frameW = Math.min(width * (isWide ? 0.5 : 0.84), 880);
+      frameH = Math.min(height * 0.86, isWide ? height * 0.88 : frameW * 1.28);
+    }
+
     const fx = (width - frameW) / 2;
     const fy = (height - frameH) / 2;
-    const framePad = Math.round(frameW * 0.068);
+    const framePad = Math.round(
+      clamp(pad * 0.72, 34, Math.min(76, frameW * 0.11)),
+    );
     const innerW = frameW - framePad * 2;
     const printBg = "#faf7f2";
     const printInk = "#1c1917";
+    const printRad = Math.min(20, Number(state.radius) || 12);
 
-    // Physical paper drop shadow
     ctx.save();
     ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
     ctx.shadowBlur = 46;
     ctx.shadowOffsetY = 22;
-    roundRectPath(
-      ctx,
-      fx,
-      fy,
-      frameW,
-      frameH,
-      Math.min(18, Number(state.radius) || 12),
-    );
+    roundRectPath(ctx, fx, fy, frameW, frameH, printRad);
     ctx.fillStyle = printBg;
     ctx.fill();
     ctx.restore();
 
-    // Subtle matte paper grain on the polaroid border
-    drawGrain(
-      ctx,
-      fx,
-      fy,
-      frameW,
-      frameH,
-      Math.min(18, Number(state.radius) || 12),
-      Math.max(14, state.grain),
-    );
+    drawGrain(ctx, fx, fy, frameW, frameH, printRad, Math.max(14, state.grain));
 
-    // Square/landscape photo window
     const showArt = Boolean(state.showCover && img);
     const photoH = showArt
-      ? Math.round(Math.min(innerW * 0.72, frameH * 0.5))
+      ? Math.round(Math.min(innerW * 0.72, isAuto ? 580 : frameH * 0.46))
       : 0;
     const photoX = fx + framePad;
     const photoY = fy + framePad;
@@ -1351,10 +1358,16 @@
       ctx.restore();
     }
 
-    // Chin caption area: Lyrics + Track Credit
-    const chinTop = showArt ? photoY + photoH + 30 : photoY + 12;
-    const metaReserve = 56 + (creditText ? 26 : 0);
-    const availH = Math.max(90, fy + frameH - framePad - metaReserve - chinTop);
+    const chinTop =
+      (showArt ? photoY + photoH + 30 : photoY + 12) +
+      (state.showQuotes ? 34 : 0);
+    const metaReserve =
+      52 + (state.showPlayerBar ? 58 : 0) + (creditText ? 28 : 0);
+    const availH = Math.max(84, fy + frameH - framePad - metaReserve - chinTop);
+
+    if (state.showQuotes) {
+      drawQuoteGlyph(ctx, photoX, chinTop - 32, innerW, state.align, printInk);
+    }
 
     const layout = fitLyricsInBox(
       ctx,
@@ -1376,8 +1389,21 @@
       printInk,
     );
 
-    // Song & artist stamp at bottom of Polaroid chin
-    const stampY = fy + frameH - framePad - (creditText ? 26 : 4);
+    let bottomCursor = fy + frameH - framePad;
+    if (creditText) {
+      drawCredit(
+        ctx,
+        creditText,
+        photoX,
+        bottomCursor + Math.round(framePad * 0.42),
+        innerW,
+        state.align,
+        printInk,
+      );
+      bottomCursor -= 10;
+    }
+
+    // Track stamp
     ctx.save();
     ctx.textBaseline = "bottom";
     ctx.fillStyle = printInk;
@@ -1392,7 +1418,7 @@
         ctx,
         `${songStr} — ${artistStr}`,
         photoX + innerW / 2,
-        stampY,
+        bottomCursor,
         innerW,
       );
     } else if (state.align === "right") {
@@ -1401,7 +1427,7 @@
         ctx,
         `${songStr} — ${artistStr}`,
         photoX + innerW,
-        stampY,
+        bottomCursor,
         innerW,
       );
     } else {
@@ -1410,27 +1436,26 @@
         ctx,
         `${songStr} — ${artistStr}`,
         photoX,
-        stampY,
+        bottomCursor,
         innerW,
       );
     }
     ctx.restore();
 
-    if (creditText) {
-      drawCredit(
+    if (state.showPlayerBar) {
+      drawPlayerBar(
         ctx,
-        creditText,
         photoX,
-        fy + frameH - Math.round(framePad * 0.42),
+        bottomCursor - 76,
         innerW,
-        state.align,
         printInk,
+        state.durationSec,
       );
     }
   }
 
   // ------------------------------------------------------------------------
-  // TEMPLATE 5: VINYL RECORD SLEEVE
+  // TEMPLATE 5: VINYL RECORD SLEEVE (WRAPS METADATA CLEANLY AT HIGH PADDING)
   // ------------------------------------------------------------------------
   function renderVinyl(ctx, state, img, width, height) {
     const rect = getInnerCardRect(state, width, height);
@@ -1458,9 +1483,8 @@
     const iw = rect.w - pad * 2;
     const topY = rect.y + pad;
 
-    // Record Sleeve + Peeking Vinyl Disc Header
     const showArt = Boolean(state.showCover && img);
-    const sleeveSize = showArt ? Math.min(200, Math.round(rect.w * 0.24)) : 0;
+    const sleeveSize = showArt ? Math.min(196, Math.round(rect.w * 0.23)) : 0;
     let headerBlockH = 74;
 
     if (showArt) {
@@ -1468,7 +1492,6 @@
       const discCx = ix + sleeveSize + discR * 0.48;
       const discCy = topY + sleeveSize / 2;
 
-      // Grooved Vinyl Record Disc peeking from behind right edge of sleeve
       ctx.save();
       ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
       ctx.shadowBlur = 22;
@@ -1479,7 +1502,6 @@
       ctx.fill();
       ctx.restore();
 
-      // Subtle vinyl grooves & specular light wedge
       ctx.save();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
       ctx.lineWidth = 1.2;
@@ -1488,7 +1510,6 @@
         ctx.arc(discCx, discCy, discR * ratio, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Center vinyl label
       ctx.fillStyle = state.bgColor2 || state.bgColor;
       ctx.beginPath();
       ctx.arc(discCx, discCy, discR * 0.34, 0, Math.PI * 2);
@@ -1496,14 +1517,12 @@
       ctx.strokeStyle = hexAlpha(state.textColor, 0.3);
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      // Spindle hole
       ctx.fillStyle = "#0a0b0e";
       ctx.beginPath();
       ctx.arc(discCx, discCy, discR * 0.075, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Square Album Sleeve on top
       ctx.save();
       ctx.shadowColor = "rgba(0, 0, 0, 0.34)";
       ctx.shadowBlur = 20;
@@ -1512,7 +1531,6 @@
       drawCoverFit(ctx, img, ix, topY, sleeveSize, sleeveSize, 8);
       ctx.restore();
 
-      // Sleeve spine crease & crisp border
       ctx.save();
       ctx.strokeStyle = hexAlpha(state.textColor, 0.16);
       ctx.lineWidth = 1.5;
@@ -1522,13 +1540,17 @@
       ctx.fillRect(ix + 10, topY, 2, sleeveSize);
       ctx.restore();
 
-      // Track details to the right of the vinyl
-      const metaX = discCx + discR + 26;
-      const metaW = Math.max(120, ix + iw - metaX);
-      if (metaW >= 150) {
-        ctx.save();
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
+      const metaX = discCx + discR + 24;
+      const metaW = ix + iw - metaX;
+      const sub = state.album
+        ? `${state.artist || "Artist"} · ${state.album}`
+        : state.artist || "Artist";
+
+      ctx.save();
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      if (metaW >= 165) {
         ctx.font = '600 15px "JetBrains Mono", monospace';
         ctx.fillStyle = hexAlpha(state.textColor, 0.55);
         ctx.fillText("SIDE A · 33 RPM", metaX, discCy - 36);
@@ -1547,14 +1569,23 @@
         ctx.font =
           '500 21px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
         ctx.fillStyle = hexAlpha(state.textColor, 0.72);
-        const sub = state.album
-          ? `${state.artist || "Artist"} · ${state.album}`
-          : state.artist || "Artist";
         drawTruncatedText(ctx, sub, metaX, discCy + 28, metaW);
-        ctx.restore();
-      }
+        headerBlockH = sleeveSize;
+      } else {
+        // Stack metadata cleanly below sleeve when card padding is very tight
+        const stackY = topY + sleeveSize + 30;
+        ctx.font =
+          '700 28px "Space Grotesk", "Noto Sans Devanagari", sans-serif';
+        ctx.fillStyle = state.textColor;
+        drawTruncatedText(ctx, state.song || "Untitled Track", ix, stackY, iw);
 
-      headerBlockH = sleeveSize;
+        ctx.font =
+          '500 20px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif';
+        ctx.fillStyle = hexAlpha(state.textColor, 0.72);
+        drawTruncatedText(ctx, sub, ix, stackY + 32, iw);
+        headerBlockH = sleeveSize + 76;
+      }
+      ctx.restore();
     } else {
       headerBlockH = drawTrackHeader(
         ctx,
@@ -1568,8 +1599,7 @@
       );
     }
 
-    // Hairline divider under vinyl header
-    const ruleY = topY + headerBlockH + 28;
+    const ruleY = topY + headerBlockH + 26;
     ctx.save();
     ctx.strokeStyle = hexAlpha(state.textColor, 0.16);
     ctx.lineWidth = 1.5;
@@ -1625,7 +1655,14 @@
       bottomCursor -= 32;
     }
     if (state.showPlayerBar) {
-      drawPlayerBar(ctx, ix, bottomCursor - 42, iw, state.textColor);
+      drawPlayerBar(
+        ctx,
+        ix,
+        bottomCursor - 42,
+        iw,
+        state.textColor,
+        state.durationSec,
+      );
     }
   }
 
@@ -1706,7 +1743,6 @@
     const dims = computeCanvasDimensions(measureCtx, state, coverImg);
 
     const requestedScale = clamp(Number(state.exportScale) || 2, 1, 3);
-    // Guard against exceeding safe mobile browser canvas dimension limits (~4096px)
     const maxEdge = Math.max(dims.width, dims.height);
     const safeScale =
       maxEdge * requestedScale > 4200
