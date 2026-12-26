@@ -1,9 +1,9 @@
 /**
- * LyricsCard — Offline-First Service Worker (v2.0.0)
+ * LyricsCard — Offline-First Service Worker (v2.1.0)
  * Placed at root (/) for full-origin PWA scope.
  */
 
-const CACHE_VERSION = "v2.0.0";
+const CACHE_VERSION = "v2.1.0";
 const APP_CACHE = `lyricscard-app-${CACHE_VERSION}`;
 const FONT_CACHE = `lyricscard-fonts-${CACHE_VERSION}`;
 
@@ -16,21 +16,26 @@ const CORE_ASSETS = [
   "./assets/js/renderer.js",
   "./assets/js/app.js",
   "./assets/icons/favicon.svg",
-  "./assets/icons/favicon.png",
   "./config/manifest.json",
 ];
 
-// Install: pre-cache local studio shell
+// Cached best-effort so missing PNG exports never break SW installation
+const OPTIONAL_ASSETS = ["./assets/icons/favicon.png"];
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(APP_CACHE)
-      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(async (cache) => {
+        await cache.addAll(CORE_ASSETS);
+        await Promise.allSettled(
+          OPTIONAL_ASSETS.map((asset) => cache.add(asset)),
+        );
+      })
       .then(() => self.skipWaiting()),
   );
 });
 
-// Activate: purge outdated cache buckets
 self.addEventListener("activate", (event) => {
   const validCaches = new Set([APP_CACHE, FONT_CACHE]);
   event.waitUntil(
@@ -45,7 +50,6 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Fetch: route by request origin and type
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -76,7 +80,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Bypass SW for all other external origins (iTunes, LRCLIB, Spotify, noembed, cover CDNs)
+  // Bypass SW for all other external origins (Cloudflare Worker API, CDNs, etc.)
   if (url.origin !== self.location.origin) return;
 
   // 2. HTML navigations: network-first with offline studio fallback

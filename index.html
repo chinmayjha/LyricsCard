@@ -11,7 +11,7 @@
     <!-- Primary SEO Meta Tags -->
     <meta
       name="description"
-      content="Create crisp Spotify-style and editorial lyrics cards in seconds. Search songs or drop Spotify, Apple Music, and YouTube links, pick real lyrics, auto-extract album colors, and export high-DPI PNGs with zero watermarks."
+      content="Create crisp Spotify-style and editorial lyrics cards in seconds. Search songs or drop Spotify, Apple Music, and YouTube links, pick real lyrics, auto-extract album colors, and export high-DPI PNG/JPGs with no forced watermarks."
     />
     <meta
       name="keywords"
@@ -32,6 +32,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="canonical" href="https://lyrics.chinmayjha.tech/" />
 
+    <!-- Preconnect to Worker API & Fonts -->
+    <link
+      rel="preconnect"
+      href="https://lyricscard-api.chinmayjha2021.workers.dev"
+      crossorigin
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
     <!-- PWA Manifest & Icons -->
     <link rel="manifest" href="./config/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg" />
@@ -50,7 +59,7 @@
     />
     <meta
       property="og:description"
-      content="Paste a Spotify, Apple Music, or YouTube link, tap the lyrics you love, auto-match album colors, and export crisp PNG/JPG cards for Stories, X, and Square posts."
+      content="Search any song or drop a Spotify, Apple Music, or YouTube link, tap the lyrics you love, auto-match album colors, and export crisp PNG/JPG cards for Stories, X, and Square posts."
     />
     <meta
       property="og:image"
@@ -72,7 +81,7 @@
     />
     <meta
       name="twitter:description"
-      content="Turn any song lyric into a crisp social card. Live song &amp; link lookup, 5 templates, auto cover colors, and pixel-perfect Canvas export."
+      content="Turn any song lyric into a crisp social card. Spotify, Apple &amp; YouTube link lookup, 5 templates, auto cover colors, and pixel-perfect Canvas export."
     />
     <meta
       name="twitter:image"
@@ -93,39 +102,84 @@
       })();
     </script>
 
-    <!-- Typography (UI + Card Styles + Full Devanagari / Hindi Support) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Primary UI Fonts -->
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Optional Card Display & Devanagari Fonts (Non-Render-Blocking) -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
 
     <!-- Stylesheet -->
     <link rel="stylesheet" href="./assets/css/styles.css" />
 
-    <!-- Structured Data (JSON-LD) -->
+    <!-- Structured Data (WebApplication + FAQPage JSON-LD) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "LyricsCard",
-        "description": "Free online music quote and lyrics card studio with song search, Spotify/Apple Music/YouTube link lookup, album color extraction, 5 templates, and crisp Canvas PNG/JPG export.",
-        "url": "https://lyrics.chinmayjha.tech/",
-        "applicationCategory": "DesignApplication",
-        "operatingSystem": "Any",
-        "inLanguage": "en-US",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "author": {
-          "@type": "Person",
-          "name": "Chinmay Jha",
-          "url": "https://chinmayjha.tech"
-        },
-        "image": "https://lyrics.chinmayjha.tech/assets/icons/og-image.png"
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "LyricsCard",
+            "description": "Free online music quote and lyrics card studio with Spotify, Apple Music, and YouTube link lookup, album color extraction, 5 templates, Hindi Devanagari typography, and crisp Canvas PNG/JPG export.",
+            "url": "https://lyrics.chinmayjha.tech/",
+            "applicationCategory": "DesignApplication",
+            "operatingSystem": "Any",
+            "inLanguage": "en-US",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "author": {
+              "@type": "Person",
+              "name": "Chinmay Jha",
+              "url": "https://chinmayjha.tech"
+            },
+            "image": "https://lyrics.chinmayjha.tech/assets/icons/og-image.png"
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Which music links work in LyricsCard?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You can search by song or artist name or paste links from Spotify (including spotify.link short URLs), Apple Music, YouTube, and YouTube Music to load album artwork and clickable lyrics."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I remove or customize the footer credit on exported cards?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Open the Layout tab and switch Footer Credit between LyricsCard, None, or your own custom handle with no forced watermarks."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does LyricsCard support Hindi and regional language lyrics?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. All typography presets include Noto Sans Devanagari fallback alongside a dedicated Devanagari style so Hindi, Marathi, and Hinglish lyrics render cleanly on exported PNG and JPG cards."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>
@@ -176,7 +230,7 @@
             type="search"
             id="omniInput"
             class="omni-input"
-            placeholder="Search song or paste Spotify, Apple Music, YouTube link…"
+            placeholder="Search song or paste Spotify, Apple, YouTube link…"
             autocomplete="off"
             spellcheck="false"
             aria-label="Search song or paste music link"
@@ -233,6 +287,30 @@
       <div class="topbar-actions">
         <button
           type="button"
+          class="icon-btn icon-btn--accent"
+          data-install-app
+          aria-label="Install LyricsCard App"
+          title="Install App"
+          hidden
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+            <line x1="12" y1="18" x2="12.01" y2="18" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
           id="workspaceThemeBtn"
           class="icon-btn"
           aria-label="Switch studio light or dark theme"
@@ -276,8 +354,8 @@
           type="button"
           id="helpBtn"
           class="icon-btn"
-          aria-label="Shortcuts and tips"
-          title="Shortcuts &amp; Tips (?)"
+          aria-label="Shortcuts, tips and FAQ"
+          title="Shortcuts &amp; FAQ (?)"
         >
           <svg
             width="16"
@@ -300,7 +378,7 @@
           type="button"
           id="copyBtn"
           class="btn btn--secondary"
-          title="Copy card image to clipboard (Ctrl/Cmd + Shift + C)"
+          title="Copy card PNG to clipboard (Ctrl/Cmd + Shift + C)"
         >
           <svg
             width="14"
@@ -323,8 +401,8 @@
           type="button"
           id="shareBtn"
           class="icon-btn"
-          aria-label="Share card image"
-          title="Share Card"
+          aria-label="Share card or copy PNG"
+          title="Share Card (copies PNG on desktop)"
         >
           <svg
             width="15"
@@ -467,7 +545,7 @@
         <div class="inspector-scroll">
           <!-- ==================== TAB 1: CONTENT ==================== -->
           <section id="tab-content" class="tab-panel" role="tabpanel">
-            <!-- Tap-to-Select LRCLIB Lyrics Picker (Shown automatically on song fetch) -->
+            <!-- Tap-to-Select Lyrics Picker -->
             <div id="lyricsPickerBox" class="lyrics-picker" hidden>
               <div class="lyrics-picker-head">
                 <span id="lyricsPickerTitle">Tap lines to add to card</span>
@@ -497,14 +575,24 @@
             <div class="section-block">
               <div class="section-head">
                 <span class="section-label">Track Info</span>
-                <button
-                  type="button"
-                  id="fetchLyricsBtn"
-                  class="btn btn--sm btn--accent"
-                  title="Look up lyrics for this song title and artist"
-                >
-                  Find Lyrics
-                </button>
+                <div class="section-actions">
+                  <button
+                    type="button"
+                    id="webLyricsBtn"
+                    class="btn btn--sm btn--subtle"
+                    title="Open Google lyrics search in a new tab"
+                  >
+                    Web
+                  </button>
+                  <button
+                    type="button"
+                    id="fetchLyricsBtn"
+                    class="btn btn--sm btn--accent"
+                    title="Look up lyrics for this song title and artist"
+                  >
+                    Find Lyrics
+                  </button>
+                </div>
               </div>
 
               <div class="field-grid-2">
@@ -555,7 +643,7 @@
                   id="coverThumb"
                   class="cover-thumb"
                   alt="Selected album cover preview"
-                  src=""
+                  src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%228%22%20fill%3D%22%231b1e24%22%2F%3E%3C%2Fsvg%3E"
                 />
                 <div class="cover-controls">
                   <div class="cover-btn-row">
@@ -633,7 +721,7 @@
               ></textarea>
             </div>
 
-            <!-- Line Spotlight / Highlight Selector -->
+            <!-- Line Spotlight Selector -->
             <div id="spotlightSection" class="section-block">
               <div class="section-head">
                 <span class="section-label">Spotlight Punchlines</span>
@@ -652,7 +740,6 @@
 
           <!-- ==================== TAB 2: STYLE ==================== -->
           <section id="tab-style" class="tab-panel" role="tabpanel" hidden>
-            <!-- 5 Card Templates -->
             <div class="section-block">
               <span class="section-label">Template</span>
               <div
@@ -663,7 +750,6 @@
               ></div>
             </div>
 
-            <!-- Background Mode -->
             <div class="section-block">
               <span class="section-label">Backdrop</span>
               <div
@@ -687,7 +773,6 @@
               </div>
             </div>
 
-            <!-- Auto-Extracted Album Cover Swatches -->
             <div id="extractedPaletteBlock" class="section-block" hidden>
               <div class="section-head">
                 <span class="section-label">From Album Cover</span>
@@ -702,13 +787,11 @@
               <div id="extractedSwatches" class="swatch-grid"></div>
             </div>
 
-            <!-- Curated Palettes -->
             <div class="section-block">
               <span class="section-label">Color Presets</span>
               <div id="presetSwatches" class="swatch-grid"></div>
             </div>
 
-            <!-- Custom Color Pickers -->
             <div class="section-block">
               <span class="section-label">Custom Colors</span>
               <div class="color-pair">
@@ -729,7 +812,6 @@
 
             <div class="divider"></div>
 
-            <!-- Typography Presets (Includes Devanagari / Hindi) -->
             <div class="section-block">
               <span class="section-label">Typography</span>
               <div
@@ -740,7 +822,6 @@
               ></div>
             </div>
 
-            <!-- Text Alignment -->
             <div class="section-block">
               <span class="section-label">Alignment</span>
               <div
@@ -764,7 +845,6 @@
               </div>
             </div>
 
-            <!-- Font Size & Line Spacing -->
             <div class="section-block">
               <div class="slider-field">
                 <div class="slider-meta">
@@ -802,7 +882,6 @@
 
           <!-- ==================== TAB 3: LAYOUT & EXPORT ==================== -->
           <section id="tab-layout" class="tab-panel" role="tabpanel" hidden>
-            <!-- Social Aspect Ratios -->
             <div class="section-block">
               <span class="section-label">Canvas Aspect Ratio</span>
               <div
@@ -813,7 +892,6 @@
               ></div>
             </div>
 
-            <!-- Geometry & Texture Sliders -->
             <div class="section-block">
               <div class="slider-field">
                 <div class="slider-meta">
@@ -880,7 +958,6 @@
               </div>
             </div>
 
-            <!-- Card Element Toggles -->
             <div class="section-block">
               <span class="section-label">Elements</span>
               <div class="toggle-list">
@@ -904,7 +981,7 @@
                   <span>
                     Playback Scrubber
                     <span class="toggle-sub"
-                      >Minimal progress bar &amp; time stamps</span
+                      >Progress bar using track duration</span
                     >
                   </span>
                   <input
@@ -950,7 +1027,7 @@
 
             <div class="divider"></div>
 
-            <!-- Optional Footer Credit (Zero Forced Watermark) -->
+            <!-- Toggleable Footer Credit (Default ON, Freely Removable) -->
             <div class="section-block">
               <span class="section-label">Footer Credit</span>
               <div
@@ -958,14 +1035,14 @@
                 role="group"
                 aria-label="Footer credit mode"
               >
+                <button type="button" class="seg-btn" data-credit-mode="none">
+                  None
+                </button>
                 <button
                   type="button"
                   class="seg-btn is-active"
-                  data-credit-mode="none"
+                  data-credit-mode="brand"
                 >
-                  None
-                </button>
-                <button type="button" class="seg-btn" data-credit-mode="brand">
                   LyricsCard
                 </button>
                 <button type="button" class="seg-btn" data-credit-mode="custom">
@@ -1085,7 +1162,6 @@
           ></canvas>
         </div>
 
-        <!-- Drag & Drop Cover Overlay -->
         <div class="drop-overlay" aria-hidden="true">
           <svg
             width="34"
@@ -1105,9 +1181,8 @@
           <div class="drop-overlay-sub">Colors will auto-extract instantly</div>
         </div>
 
-        <!-- Floating Bottom Stage Toolbar -->
         <div class="stage-bar">
-          <span id="dimBadge" class="dim-badge">1080 × 1080 · 2×</span>
+          <span id="dimBadge" class="dim-badge">1080 × 1080 · 2× PNG</span>
           <span class="stage-sep" aria-hidden="true"></span>
           <button
             type="button"
@@ -1164,7 +1239,7 @@
     <!-- Shared Modal Backdrop -->
     <div id="backdrop" class="backdrop" aria-hidden="true"></div>
 
-    <!-- ==================== SHORTCUTS & TIPS MODAL ==================== -->
+    <!-- ==================== SHORTCUTS, TIPS & STUDIO FAQ MODAL ==================== -->
     <div
       id="helpModal"
       class="modal"
@@ -1176,7 +1251,7 @@
     >
       <div class="modal-header">
         <h2 id="helpModalTitle" class="modal-title">
-          Shortcuts &amp; Studio Tips
+          Shortcuts &amp; Studio Guide
         </h2>
         <button
           type="button"
@@ -1206,25 +1281,20 @@
           <strong style="color: var(--ink)"
             >Omni-Search &amp; Link Drop:</strong
           >
-          Type any song or artist—or paste a
+          Search any track across Spotify, Apple Music, and Deezer—or paste full
+          or short links from
           <strong style="color: var(--ink)">Spotify</strong>,
           <strong style="color: var(--ink)">Apple Music</strong>,
           <strong style="color: var(--ink)">YouTube</strong>, or
-          <strong style="color: var(--ink)">YouTube Music</strong> link—to pull
-          crisp cover art and clickable lyrics automatically.
+          <strong style="color: var(--ink)">YouTube Music</strong> to pull
+          high-res artwork and clickable lyrics.
         </p>
         <p>
           <strong style="color: var(--ink)">Instant Cover Import:</strong> Drag
           &amp; drop any image onto the artboard or press <kbd>Ctrl</kbd>+<kbd
             >V</kbd
           >
-          to paste a screenshot or album cover straight from your clipboard.
-        </p>
-        <p>
-          <strong style="color: var(--ink)">Smart Lyrics Tools:</strong> Use
-          <strong>Clean Paste</strong> to strip <code>[Chorus]</code> tags and
-          <code>[01:24]</code> timestamps, and click lines under
-          <strong>Spotlight Punchlines</strong> to highlight your favorite line.
+          to paste cover art straight from your clipboard.
         </p>
 
         <div class="shortcut-grid">
@@ -1246,10 +1316,35 @@
           <span class="kbd-group"><kbd>?</kbd></span>
         </div>
 
-        <p style="font-size: 0.75rem; color: var(--ink-muted)">
-          Everything renders 100% locally via HTML5 Canvas. Zero accounts, zero
-          forced watermarks.
-        </p>
+        <div class="faq-list">
+          <div class="faq-item">
+            <h3>Can I remove or edit the footer credit?</h3>
+            <p>
+              Yes — open the <strong>Layout</strong> tab and toggle Footer
+              Credit to <strong>None</strong>, <strong>LyricsCard</strong>, or
+              your own custom <code>@handle</code>. There are no forced
+              watermarks.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>How does Share work on desktop vs. mobile?</h3>
+            <p>
+              Mobile browsers open the native share sheet with your PNG/JPG
+              attached. Desktop browsers without Web Share (like Firefox) copy
+              the high-res PNG straight to your clipboard so you can paste it
+              into Discord, X, or WhatsApp Web.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>What if a brand-new song isn't in open lyrics databases?</h3>
+            <p>
+              Click <strong>Web</strong> next to <strong>Find Lyrics</strong> to
+              look it up on Google, paste the lines in, and click
+              <strong>Clean Paste</strong> to strip <code>[Chorus]</code> tags
+              and timestamps automatically.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1267,7 +1362,7 @@
       aria-atomic="true"
     ></div>
 
-    <!-- Modular Studio Scripts (No bundler needed) -->
+    <!-- Modular Studio Scripts -->
     <script src="./assets/js/presets.js" defer></script>
     <script src="./assets/js/search.js" defer></script>
     <script src="./assets/js/renderer.js" defer></script>
