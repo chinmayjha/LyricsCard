@@ -1,7 +1,8 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Parallel Omni-Search (Worker + Direct Browser iTunes/Deezer)
- * Never stalls or returns blank when datacenter IPs are rate-limited
+ * LYRICSCARD — Hybrid Omni-Search (Edge-Cached Spotify + Browser iTunes Backup)
+ * Primary: Cloudflare Worker (Spotify Search, Link Resolver, Lyrics, Cover CORS)
+ * Automatic Fallback: Direct Browser iTunes (IN + US) + Direct LRCLIB
  * ==========================================================================
  */
 
@@ -23,6 +24,9 @@
 
   let jsonpSeq = 0;
 
+  // ------------------------------------------------------------------------
+  // 1. COVER PROXY & HELPERS
+  // ------------------------------------------------------------------------
   function proxyCoverUrl(rawUrl) {
     const clean = String(rawUrl || "").trim();
     if (
@@ -124,11 +128,38 @@
     });
   }
 
+  async function itunesRequest(endpoint, params) {
+    const qs = new URLSearchParams(params).toString();
+    try {
+      return await fetchJson(`${endpoint}?${qs}`, 5500);
+    } catch {
+      return await jsonpRequest(endpoint, params, 7000);
+    }
+  }
+
   function upgradeItunesArt(url, size = 600) {
     if (!url) return "";
     return String(url)
       .replace(/\/\d+x\d+bb\.(jpg|jpeg|png|webp)/i, `/${size}x${size}bb.$1`)
       .replace(/^http:\/\//i, "https://");
+  }
+
+  function normalizeItunesItem(item, source = "Catalog", autoSelect = false) {
+    if (!item?.trackName) return null;
+    const art = item.artworkUrl100 || item.artworkUrl60 || "";
+    return {
+      id: `it_${item.trackId}`,
+      song: item.trackName.trim(),
+      artist: (item.artistName || "").trim(),
+      album: (item.collectionName || "").trim(),
+      thumbUrl: upgradeItunesArt(art, 120),
+      artworkUrl: upgradeItunesArt(art, 600),
+      durationSec: item.trackTimeMillis
+        ? Math.round(item.trackTimeMillis / 1000)
+        : null,
+      source,
+      autoSelect,
+    };
   }
 
   function dedupeTracks(tracks) {
@@ -144,19 +175,47 @@
     return out;
   }
 
+  function rankItunesTracks(tracks, query) {
+    const q = String(query || "")
+      .toLowerCase()
+      .trim();
+    const scored = dedupeTracks(tracks).map((t) => {
+      let score = 0;
+      const songL = t.song.toLowerCase();
+      const combined = `${songL} ${(t.artist || "").toLowerCase()}`;
+
+      if (songL === q) score += 20;
+      else if (songL.startsWith(q)) score += 12;
+      else if (combined.includes(q)) score += 6;
+
+      if (
+        /\b(?:karaoke|tribute|ringtone|lullaby|8-bit|8 bit)\b/i.test(
+          `${t.song} ${t.artist} ${t.album}`,
+        )
+      ) {
+        score -= 15;
+      }
+      return { track: t, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored.map((s) => s.track);
+  }
+
   // ------------------------------------------------------------------------
-  // DIRECT BROWSER CATALOGS (USES VISITOR'S OWN IP — ZERO DATACENTER BLOCKS)
+  // 2. DIRECT BROWSER FALLBACKS (ZERO DATACENTER RATE LIMITS)
   // ------------------------------------------------------------------------
-  async function browserItunesSearch(term) {
-    const regions = ["IN", "US"];
+  async function browserItunesSearch(term, limit = 10) {
+    const clean = stripTrackNoise(term);
+    if (!clean) return [];
+
     const pages = await Promise.all(
-      regions.map((country) =>
-        jsonpRequest("https://itunes.apple.com/search", {
-          term,
+      ["IN", "US"].map((country) =>
+        itunesRequest("https://itunes.apple.com/search", {
+          term: clean,
           media: "music",
           entity: "song",
           country,
-          limit: "10",
+          limit: "12",
         }).catch(() => null),
       ),
     );
@@ -164,24 +223,11 @@
     const combined = [];
     for (const page of pages) {
       for (const item of page?.results || []) {
-        if (!item?.trackName) continue;
-        const art = item.artworkUrl100 || item.artworkUrl60 || "";
-        combined.push({
-          id: `it_${item.trackId}`,
-          song: item.trackName.trim(),
-          artist: (item.artistName || "").trim(),
-          album: (item.collectionName || "").trim(),
-          thumbUrl: upgradeItunesArt(art, 120),
-          artworkUrl: upgradeItunesArt(art, 600),
-          durationSec: item.trackTimeMillis
-            ? Math.round(item.trackTimeMillis / 1000)
-            : null,
-          source: "iTunes",
-          autoSelect: false,
-        });
+        const norm = normalizeItunesItem(item, "Catalog", false);
+        if (norm) combined.push(norm);
       }
     }
-    return combined;
+    return rankItunesTracks(combined, clean).slice(0, limit);
   }
 
   async function browserAppleLookup(lookupId, isAlbum) {
@@ -189,67 +235,18 @@
       const params = isAlbum
         ? { id: lookupId, entity: "song", limit: "12" }
         : { id: lookupId };
-      const data = await jsonpRequest(
+      const data = await itunesRequest(
         "https://itunes.apple.com/lookup",
         params,
       );
-      return dedupeTracks(
-        (data?.results || [])
-          .filter((r) => r.wrapperType === "track" && r.kind === "song")
-          .map((item) => {
-            const art = item.artworkUrl100 || item.artworkUrl60 || "";
-            return {
-              id: `am_${item.trackId}`,
-              song: item.trackName.trim(),
-              artist: (item.artistName || "").trim(),
-              album: (item.collectionName || "").trim(),
-              thumbUrl: upgradeItunesArt(art, 120),
-              artworkUrl: upgradeItunesArt(art, 600),
-              durationSec: item.trackTimeMillis
-                ? Math.round(item.trackTimeMillis / 1000)
-                : null,
-              source: "Apple Music",
-              autoSelect: !isAlbum,
-            };
-          }),
-      );
+      const tracks = (data?.results || [])
+        .filter((r) => r.wrapperType === "track" && r.kind === "song")
+        .map((item) => normalizeItunesItem(item, "Apple Music", !isAlbum))
+        .filter(Boolean);
+      return dedupeTracks(tracks);
     } catch {
       return [];
     }
-  }
-
-  async function browserDeezerSearch(term) {
-    try {
-      const data = await jsonpRequest("https://api.deezer.com/search", {
-        q: term,
-        limit: "10",
-        output: "jsonp",
-      });
-      const list = Array.isArray(data?.data) ? data.data : [];
-      return list.map((item) => ({
-        id: `dz_${item.id}`,
-        song: (item.title || "").trim(),
-        artist: (item.artist?.name || "").trim(),
-        album: (item.album?.title || "").trim(),
-        thumbUrl: item.album?.cover_medium || item.album?.cover || "",
-        artworkUrl: item.album?.cover_xl || item.album?.cover_big || "",
-        durationSec: item.duration || null,
-        source: "Deezer",
-        autoSelect: false,
-      }));
-    } catch {
-      return [];
-    }
-  }
-
-  async function browserCatalogSearch(term, limit = 10) {
-    const clean = stripTrackNoise(term);
-    if (!clean) return [];
-    const [it, dz] = await Promise.all([
-      browserItunesSearch(clean),
-      browserDeezerSearch(clean),
-    ]);
-    return dedupeTracks([...it, ...dz]).slice(0, limit);
   }
 
   async function fallbackDirectLyrics(song, artist) {
@@ -297,7 +294,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // PUBLIC API: PARALLEL OMNI-SEARCH & LINK RESOLUTION
+  // 3. PUBLIC API: SPOTIFY-FIRST HYBRID SEARCH & LINK RESOLUTION
   // ------------------------------------------------------------------------
   async function searchTracks(rawInput, { limit = 10 } = {}) {
     const query = String(rawInput || "").trim();
@@ -305,15 +302,16 @@
       return { statusLabel: "", tracks: [], notice: null };
     }
 
-    const isUrl = /https?:\/\/[^\s]+/i.test(query);
+    const urlMatch = query.match(/https?:\/\/[^\s]+/i);
 
-    // 1. Platform URL Mode: Worker expands/parses link, browser finishes catalog if needed
-    if (isUrl && API_BASE) {
+    // 1. Platform Link Drop (Spotify track/album, Apple Music, YouTube, Short Links)
+    if (urlMatch && API_BASE) {
       try {
         const data = await fetchJson(
-          `${API_BASE}/search?q=${encodeURIComponent(query)}`,
-          8000,
+          `${API_BASE}/resolve?url=${encodeURIComponent(urlMatch[0])}`,
+          8500,
         );
+
         if (data) {
           if (Array.isArray(data.tracks) && data.tracks.length > 0) {
             return {
@@ -322,6 +320,7 @@
               notice: data.notice || null,
             };
           }
+
           if (data.appleLookupId) {
             const tracks = await browserAppleLookup(
               data.appleLookupId,
@@ -335,8 +334,9 @@
               };
             }
           }
+
           if (data.suggestedQuery) {
-            const matches = await browserCatalogSearch(
+            const matches = await browserItunesSearch(
               data.suggestedQuery,
               limit,
             );
@@ -348,56 +348,89 @@
                 notice: null,
               };
             }
-            if (data.fallbackTrack) {
+            const fallback = data.track || data.fallbackTrack;
+            if (fallback) {
+              fallback.autoSelect = true;
               return {
                 statusLabel: data.statusLabel || "Track",
-                tracks: [data.fallbackTrack],
+                tracks: [fallback],
                 notice: null,
               };
             }
           }
+
+          if (data.notice) {
+            return {
+              statusLabel: "Link Info",
+              tracks: [],
+              notice: data.notice,
+            };
+          }
         }
       } catch (err) {
         console.warn(
-          "[LyricsCard] Link resolution fallback:",
+          "[LyricsCard] Worker link resolve fallback:",
           err?.message || err,
         );
       }
     }
 
-    // 2. Text Search Mode: Run Worker (Spotify) + Browser (iTunes IN/US + Deezer) IN PARALLEL
-    const workerPromise = API_BASE
-      ? fetchJson(
+    // 2. Text Search: Try Edge-Cached Spotify via Worker first
+    let spotifyTracks = [];
+    if (API_BASE) {
+      try {
+        const data = await fetchJson(
           `${API_BASE}/search?q=${encodeURIComponent(query)}`,
-          3500,
-        ).catch(() => null)
-      : Promise.resolve(null);
+          4200,
+        );
+        if (Array.isArray(data?.tracks) && data.tracks.length > 0) {
+          spotifyTracks = data.tracks;
+        }
+      } catch (err) {
+        console.warn(
+          "[LyricsCard] Worker search fallback:",
+          err?.message || err,
+        );
+      }
+    }
 
-    const browserPromise = browserCatalogSearch(query, limit);
+    if (spotifyTracks.length >= 3) {
+      return {
+        statusLabel: "Spotify Matches",
+        tracks: spotifyTracks.slice(0, limit),
+        notice: null,
+      };
+    }
 
-    const [workerData, browserTracks] = await Promise.all([
-      workerPromise,
-      browserPromise,
-    ]);
-    const workerTracks = Array.isArray(workerData?.tracks)
-      ? workerData.tracks
-      : [];
-    const merged = dedupeTracks([...workerTracks, ...browserTracks]).slice(
-      0,
-      limit,
-    );
-
-    return {
-      statusLabel: workerTracks.length
-        ? workerData.statusLabel || "Spotify & Catalog Matches"
-        : merged.length
-          ? "Song Matches"
-          : "No Matches",
-      tracks: merged,
-      notice: merged.length
-        ? null
-        : "No songs matched that query. Try adding the artist name, or type lyrics manually.",
-    };
+    // 3. Automatic Browser iTunes Backup (if Spotify returned <3 results or is cooling down)
+    try {
+      const itunesTracks = await browserItunesSearch(query, limit);
+      const merged = dedupeTracks([...spotifyTracks, ...itunesTracks]).slice(
+        0,
+        limit,
+      );
+      return {
+        statusLabel: spotifyTracks.length
+          ? "Spotify & Catalog Matches"
+          : merged.length
+            ? "Song Matches"
+            : "No Matches",
+        tracks: merged,
+        notice: merged.length
+          ? null
+          : "No songs matched that query. Try adding the artist name, or type lyrics manually.",
+      };
+    } catch {
+      return {
+        statusLabel: spotifyTracks.length
+          ? "Spotify Matches"
+          : "Offline or Unavailable",
+        tracks: spotifyTracks.slice(0, limit),
+        notice: spotifyTracks.length
+          ? null
+          : "Couldn't reach the music catalog right now. You can still type or paste lyrics manually.",
+      };
+    }
   }
 
   async function fetchLyrics({
@@ -425,7 +458,7 @@
 
         const data = await fetchJson(
           `${API_BASE}/lyrics?${params.toString()}`,
-          6500,
+          7000,
         );
         if (
           data &&
