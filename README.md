@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://lyrics.chinmayjha.tech/">
-    <img src="./assets/icons/readme-banner.svg" alt="LyricsCard — Music Quote & Lyrics Card Studio" width="100%" />
+    <img src="./assets/icons/readme-banner.png" alt="LyricsCard — Music Quote & Lyrics Card Studio" width="100%" />
   </a>
 </p>
 
