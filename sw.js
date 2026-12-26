@@ -3,7 +3,7 @@
  * Placed at root (/) for full-origin PWA scope.
  */
 
-const CACHE_VERSION = "v2.1.0";
+const CACHE_VERSION = "v2.1.2";
 const APP_CACHE = `lyricscard-app-${CACHE_VERSION}`;
 const FONT_CACHE = `lyricscard-fonts-${CACHE_VERSION}`;
 

@@ -1,8 +1,7 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Worker-Backed Omni-Search, Platform Links, Lyrics & Cover Proxy
- * Primary: Cloudflare Worker (Spotify + Deezer + Multi-Region iTunes + LRCLIB/lyrics.ovh)
- * Fallback: Direct browser multi-region iTunes JSONP + LRCLIB
+ * LYRICSCARD — Parallel Omni-Search (Worker + Direct Browser iTunes/Deezer)
+ * Never stalls or returns blank when datacenter IPs are rate-limited
  * ==========================================================================
  */
 
@@ -14,28 +13,16 @@
   const { CONFIG } = window.LyricsCard.PRESETS;
   const API_BASE = String(CONFIG.apiBaseUrl || "").replace(/\/+$/, "");
 
-  const PROXY_COVER_HOSTS = new Set([
-    "i.scdn.co",
-    "mosaic.scdn.co",
-    "image-cdn-ak.spotifycdn.com",
-    "image-cdn-fa.spotifycdn.com",
-    "is1-ssl.mzstatic.com",
-    "is2-ssl.mzstatic.com",
-    "is3-ssl.mzstatic.com",
-    "is4-ssl.mzstatic.com",
-    "is5-ssl.mzstatic.com",
-    "e-cdns-images.dzcdn.net",
-    "cdn-images.dzcdn.net",
-    "e-cdn-images.dzcdn.net",
-    "i.ytimg.com",
-    "lh3.googleusercontent.com",
-  ]);
+  const PROXY_COVER_SUFFIXES = [
+    "scdn.co",
+    "spotifycdn.com",
+    "dzcdn.net",
+    "ytimg.com",
+    "googleusercontent.com",
+  ];
 
   let jsonpSeq = 0;
 
-  // ------------------------------------------------------------------------
-  // 1. COVER PROXY & HELPERS
-  // ------------------------------------------------------------------------
   function proxyCoverUrl(rawUrl) {
     const clean = String(rawUrl || "").trim();
     if (
@@ -50,9 +37,10 @@
 
     try {
       const parsed = new URL(clean);
+      const host = parsed.hostname.toLowerCase();
       if (
         parsed.protocol === "https:" &&
-        PROXY_COVER_HOSTS.has(parsed.hostname.toLowerCase())
+        PROXY_COVER_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`))
       ) {
         return `${API_BASE}/cover?url=${encodeURIComponent(parsed.toString())}`;
       }
@@ -73,7 +61,7 @@
       .trim();
   }
 
-  async function fetchJson(url, timeoutMs = 9500) {
+  async function fetchJson(url, timeoutMs = 4500) {
     const controller =
       typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller
@@ -92,7 +80,7 @@
     }
   }
 
-  function jsonpRequest(baseUrl, params = {}, timeoutMs = 8000) {
+  function jsonpRequest(baseUrl, params = {}, timeoutMs = 7000) {
     return new Promise((resolve, reject) => {
       const cbName = `__lcJsonp_${++jsonpSeq}_${Date.now()}`;
       const query = new URLSearchParams({ ...params, callback: cbName });
@@ -157,9 +145,9 @@
   }
 
   // ------------------------------------------------------------------------
-  // 2. DIRECT BROWSER FALLBACKS (USED ONLY IF WORKER IS UNREACHABLE)
+  // DIRECT BROWSER CATALOGS (USES VISITOR'S OWN IP — ZERO DATACENTER BLOCKS)
   // ------------------------------------------------------------------------
-  async function fallbackItunesMultiRegion(term, limit = 10) {
+  async function browserItunesSearch(term) {
     const regions = ["IN", "US"];
     const pages = await Promise.all(
       regions.map((country) =>
@@ -193,7 +181,75 @@
         });
       }
     }
-    return dedupeTracks(combined).slice(0, limit);
+    return combined;
+  }
+
+  async function browserAppleLookup(lookupId, isAlbum) {
+    try {
+      const params = isAlbum
+        ? { id: lookupId, entity: "song", limit: "12" }
+        : { id: lookupId };
+      const data = await jsonpRequest(
+        "https://itunes.apple.com/lookup",
+        params,
+      );
+      return dedupeTracks(
+        (data?.results || [])
+          .filter((r) => r.wrapperType === "track" && r.kind === "song")
+          .map((item) => {
+            const art = item.artworkUrl100 || item.artworkUrl60 || "";
+            return {
+              id: `am_${item.trackId}`,
+              song: item.trackName.trim(),
+              artist: (item.artistName || "").trim(),
+              album: (item.collectionName || "").trim(),
+              thumbUrl: upgradeItunesArt(art, 120),
+              artworkUrl: upgradeItunesArt(art, 600),
+              durationSec: item.trackTimeMillis
+                ? Math.round(item.trackTimeMillis / 1000)
+                : null,
+              source: "Apple Music",
+              autoSelect: !isAlbum,
+            };
+          }),
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  async function browserDeezerSearch(term) {
+    try {
+      const data = await jsonpRequest("https://api.deezer.com/search", {
+        q: term,
+        limit: "10",
+        output: "jsonp",
+      });
+      const list = Array.isArray(data?.data) ? data.data : [];
+      return list.map((item) => ({
+        id: `dz_${item.id}`,
+        song: (item.title || "").trim(),
+        artist: (item.artist?.name || "").trim(),
+        album: (item.album?.title || "").trim(),
+        thumbUrl: item.album?.cover_medium || item.album?.cover || "",
+        artworkUrl: item.album?.cover_xl || item.album?.cover_big || "",
+        durationSec: item.duration || null,
+        source: "Deezer",
+        autoSelect: false,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async function browserCatalogSearch(term, limit = 10) {
+    const clean = stripTrackNoise(term);
+    if (!clean) return [];
+    const [it, dz] = await Promise.all([
+      browserItunesSearch(clean),
+      browserDeezerSearch(clean),
+    ]);
+    return dedupeTracks([...it, ...dz]).slice(0, limit);
   }
 
   async function fallbackDirectLyrics(song, artist) {
@@ -207,7 +263,7 @@
       const q = `${cleanSong} ${primaryArtist}`.trim();
       const records = await fetchJson(
         `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`,
-        8000,
+        7500,
       );
       if (Array.isArray(records) && records.length) {
         const match =
@@ -241,7 +297,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // 3. PUBLIC API: OMNI-SEARCH & LYRICS FETCH
+  // PUBLIC API: PARALLEL OMNI-SEARCH & LINK RESOLUTION
   // ------------------------------------------------------------------------
   async function searchTracks(rawInput, { limit = 10 } = {}) {
     const query = String(rawInput || "").trim();
@@ -249,48 +305,99 @@
       return { statusLabel: "", tracks: [], notice: null };
     }
 
-    // Primary: Cloudflare Worker (Spotify + Deezer + Multi-Region iTunes + Short Links)
-    if (API_BASE) {
+    const isUrl = /https?:\/\/[^\s]+/i.test(query);
+
+    // 1. Platform URL Mode: Worker expands/parses link, browser finishes catalog if needed
+    if (isUrl && API_BASE) {
       try {
         const data = await fetchJson(
           `${API_BASE}/search?q=${encodeURIComponent(query)}`,
-          10000,
+          8000,
         );
-        if (data && Array.isArray(data.tracks)) {
-          return {
-            statusLabel:
-              data.statusLabel ||
-              (data.tracks.length ? "Matches" : "No Matches"),
-            tracks: data.tracks.slice(0, limit),
-            notice: data.notice || null,
-          };
+        if (data) {
+          if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+            return {
+              statusLabel: data.statusLabel || "Link Matches",
+              tracks: data.tracks.slice(0, limit),
+              notice: data.notice || null,
+            };
+          }
+          if (data.appleLookupId) {
+            const tracks = await browserAppleLookup(
+              data.appleLookupId,
+              Boolean(data.appleIsAlbum),
+            );
+            if (tracks.length) {
+              return {
+                statusLabel: data.statusLabel || "Apple Music",
+                tracks,
+                notice: null,
+              };
+            }
+          }
+          if (data.suggestedQuery) {
+            const matches = await browserCatalogSearch(
+              data.suggestedQuery,
+              limit,
+            );
+            if (matches.length) {
+              if (matches.length === 1) matches[0].autoSelect = true;
+              return {
+                statusLabel: data.statusLabel || "Link Matches",
+                tracks: matches,
+                notice: null,
+              };
+            }
+            if (data.fallbackTrack) {
+              return {
+                statusLabel: data.statusLabel || "Track",
+                tracks: [data.fallbackTrack],
+                notice: null,
+              };
+            }
+          }
         }
-      } catch {
-        // Fall through cleanly to direct browser fallback below
+      } catch (err) {
+        console.warn(
+          "[LyricsCard] Link resolution fallback:",
+          err?.message || err,
+        );
       }
     }
 
-    // Fallback: Direct multi-region iTunes JSONP
-    try {
-      const tracks = await fallbackItunesMultiRegion(
-        stripTrackNoise(query),
-        limit,
-      );
-      return {
-        statusLabel: tracks.length ? "Catalog Matches" : "No Matches",
-        tracks,
-        notice: tracks.length
-          ? null
-          : "No songs matched that query. Try adding the artist name, or type lyrics manually.",
-      };
-    } catch {
-      return {
-        statusLabel: "Offline or Unavailable",
-        tracks: [],
-        notice:
-          "Couldn't reach the music catalog right now. You can still type or paste lyrics manually.",
-      };
-    }
+    // 2. Text Search Mode: Run Worker (Spotify) + Browser (iTunes IN/US + Deezer) IN PARALLEL
+    const workerPromise = API_BASE
+      ? fetchJson(
+          `${API_BASE}/search?q=${encodeURIComponent(query)}`,
+          3500,
+        ).catch(() => null)
+      : Promise.resolve(null);
+
+    const browserPromise = browserCatalogSearch(query, limit);
+
+    const [workerData, browserTracks] = await Promise.all([
+      workerPromise,
+      browserPromise,
+    ]);
+    const workerTracks = Array.isArray(workerData?.tracks)
+      ? workerData.tracks
+      : [];
+    const merged = dedupeTracks([...workerTracks, ...browserTracks]).slice(
+      0,
+      limit,
+    );
+
+    return {
+      statusLabel: workerTracks.length
+        ? workerData.statusLabel || "Spotify & Catalog Matches"
+        : merged.length
+          ? "Song Matches"
+          : "No Matches",
+      tracks: merged,
+      notice: merged.length
+        ? null
+        : "No songs matched that query. Try adding the artist name, or type lyrics manually.",
+    };
   }
 
   async function fetchLyrics({
@@ -305,7 +412,6 @@
       return { found: false, lines: [], instrumental: false };
     }
 
-    // Primary: Cloudflare Worker (LRCLIB + lyrics.ovh waterfall)
     if (API_BASE) {
       try {
         const params = new URLSearchParams({
@@ -319,21 +425,24 @@
 
         const data = await fetchJson(
           `${API_BASE}/lyrics?${params.toString()}`,
-          10000,
+          6500,
         );
-        if (data && typeof data.found === "boolean") {
+        if (
+          data &&
+          data.found &&
+          Array.isArray(data.lines) &&
+          data.lines.length
+        ) {
           return {
-            found: data.found,
-            lines: Array.isArray(data.lines) ? data.lines : [],
-            instrumental: Boolean(data.instrumental),
+            found: true,
+            lines: data.lines,
+            instrumental: false,
             source: data.source || "Lyrics API",
             matchedTrack: data.matchedTrack || cleanSong,
             matchedArtist: data.matchedArtist || cleanArtist,
           };
         }
-      } catch {
-        // Fall through cleanly
-      }
+      } catch {}
     }
 
     return fallbackDirectLyrics(cleanSong, cleanArtist);
