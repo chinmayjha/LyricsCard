@@ -11,15 +11,15 @@
     <!-- Primary SEO Meta Tags -->
     <meta
       name="description"
-      content="Create crisp Spotify-style and editorial lyrics cards in seconds. Search songs or drop Spotify, Apple Music, and YouTube links, pick real lyrics, auto-extract album colors, and export high-DPI PNG/JPGs with no forced watermarks."
+      content="Create Spotify-style and editorial lyrics cards in seconds. Search songs or paste Spotify, Apple Music, and YouTube links, pick lyrics, blend fluid album cover colors, and export high-DPI PNG/JPGs with no forced watermarks."
     />
     <meta
       name="keywords"
-      content="lyrics card maker, spotify lyrics card generator, song quote maker, instagram story lyrics, album cover quote card, aesthetic lyrics image, hindi lyrics card, music quote studio"
+      content="lyrics card maker, spotify lyrics card generator, song quote maker, instagram story lyrics, album cover quote card, aesthetic lyrics image, hindi lyrics card, bilingual lyrics card"
     />
     <meta name="author" content="Chinmay Jha" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="theme-color" id="themeColorMeta" content="#0d0e11" />
+    <meta name="theme-color" id="themeColorMeta" content="#111110" />
     <meta name="color-scheme" content="dark light" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="application-name" content="LyricsCard" />
@@ -46,7 +46,7 @@
     <link rel="icon" type="image/svg+xml" href="./assets/icons/favicon.svg" />
     <link rel="icon" type="image/png" href="./assets/icons/favicon.png" />
     <link rel="apple-touch-icon" href="./assets/icons/favicon.png" />
-    <link rel="mask-icon" href="./assets/icons/favicon.svg" color="#34d399" />
+    <link rel="mask-icon" href="./assets/icons/favicon.svg" color="#191816" />
 
     <!-- Open Graph / Social -->
     <meta property="og:type" content="website" />
@@ -59,7 +59,7 @@
     />
     <meta
       property="og:description"
-      content="Search any song or drop a Spotify, Apple Music, or YouTube link, tap the lyrics you love, auto-match album colors, and export crisp PNG/JPG cards for Stories, X, and Square posts."
+      content="Search any song or drop a Spotify, Apple Music, or YouTube link, tap the lyrics you love, blend fluid album cover colors, and export crisp PNG/JPG cards for Stories, X, and Square posts."
     />
     <meta
       property="og:image"
@@ -81,7 +81,7 @@
     />
     <meta
       name="twitter:description"
-      content="Turn any song lyric into a crisp social card. Spotify, Apple &amp; YouTube link lookup, 5 templates, auto cover colors, and pixel-perfect Canvas export."
+      content="Turn any song lyric into a crisp social card. Spotify, Apple &amp; YouTube link lookup, 5 templates, fluid cover mesh colors, and local high-DPI Canvas export."
     />
     <meta
       name="twitter:image"
@@ -96,28 +96,28 @@
           if (ws === "light") {
             document.documentElement.setAttribute("data-workspace", "light");
             var meta = document.getElementById("themeColorMeta");
-            if (meta) meta.setAttribute("content", "#f4f3ef");
+            if (meta) meta.setAttribute("content", "#f5f2eb");
           }
         } catch (e) {}
       })();
     </script>
 
-    <!-- Primary UI Fonts -->
+    <!-- Primary Studio & Editorial Fonts -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
 
-    <!-- Optional Card Display & Devanagari Fonts (Non-Render-Blocking) -->
+    <!-- Optional Display & Devanagari Fonts (Non-Render-Blocking, Preloaded on Select) -->
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Syne:wght@700&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media = 'all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,600&family=Syne:wght@700&display=swap"
         rel="stylesheet"
       />
     </noscript>
@@ -133,7 +133,7 @@
           {
             "@type": "WebApplication",
             "name": "LyricsCard",
-            "description": "Free online music quote and lyrics card studio with Spotify, Apple Music, and YouTube link lookup, album color extraction, 5 templates, Hindi Devanagari typography, and crisp Canvas PNG/JPG export.",
+            "description": "Free online music quote and lyrics card studio with Spotify, Apple Music, and YouTube link lookup, fluid album cover color meshes, bilingual subtitle mode, 5 templates, Hindi Devanagari typography, and crisp Canvas PNG/JPG export.",
             "url": "https://lyrics.chinmayjha.tech/",
             "applicationCategory": "DesignApplication",
             "operatingSystem": "Any",
@@ -163,18 +163,18 @@
               },
               {
                 "@type": "Question",
-                "name": "Can I remove or customize the footer credit on exported cards?",
+                "name": "Can I make bilingual or translated lyric cards?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. Open the Layout tab and switch Footer Credit between LyricsCard, None, or your own custom handle with no forced watermarks."
+                  "text": "Yes. Turn on Alternating subtitles under the Lyrics box so every second line renders as a clean translated or romanized caption beneath the original lyric."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Does LyricsCard support Hindi and regional language lyrics?",
+                "name": "Can I remove or customize the footer credit on exported cards?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. All typography presets include Noto Sans Devanagari fallback alongside a dedicated Devanagari style so Hindi, Marathi, and Hinglish lyrics render cleanly on exported PNG and JPG cards."
+                  "text": "Yes. Open the Layout tab and switch Footer credit between LyricsCard, None, or your own custom handle with no forced watermarks."
                 }
               }
             ]
@@ -189,8 +189,8 @@
       <a href="./" class="brand" aria-label="LyricsCard Studio Home">
         <span class="brand-mark" aria-hidden="true">
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -208,17 +208,17 @@
         </h1>
       </a>
 
-      <!-- Omni-Search Bar: Song Name OR Spotify / Apple Music / YouTube Link -->
+      <!-- Omni-Search Bar: Song Name, Quick Picks OR Music Link -->
       <div class="omni-wrap" id="omniWrap">
         <div class="omni-box">
           <span class="omni-icon" aria-hidden="true">
             <svg
-              width="15"
-              height="15"
+              width="14"
+              height="14"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.2"
+              stroke-width="2.1"
               stroke-linecap="round"
               stroke-linejoin="round"
             >
@@ -257,7 +257,7 @@
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.4"
+              stroke-width="2.2"
               stroke-linecap="round"
               stroke-linejoin="round"
             >
@@ -276,8 +276,15 @@
           hidden
         >
           <div class="search-dropdown-head">
-            <span id="searchStatusText">Matches</span>
-            <span class="mono">Esc to close</span>
+            <span id="searchStatusText">Quick picks</span>
+            <span class="mono">Esc</span>
+          </div>
+          <div id="quickPicksWrap" class="quick-picks-wrap" hidden>
+            <span class="quick-picks-hint"
+              >Try a track or paste any Spotify, Apple Music, or YouTube
+              link:</span
+            >
+            <div id="quickPicksList" class="quick-picks-list"></div>
           </div>
           <div id="searchResultsList" class="search-list"></div>
         </div>
@@ -285,6 +292,56 @@
 
       <!-- Topbar Actions -->
       <div class="topbar-actions">
+        <button
+          type="button"
+          id="undoBtn"
+          class="icon-btn"
+          aria-label="Undo last change"
+          title="Undo (Ctrl+Z)"
+          disabled
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 7v6h6" />
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="redoBtn"
+          class="icon-btn"
+          aria-label="Redo change"
+          title="Redo (Ctrl+Shift+Z)"
+          disabled
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 7v6h-6" />
+            <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
+          </svg>
+        </button>
+
+        <span class="topbar-sep" aria-hidden="true"></span>
+
         <button
           type="button"
           class="icon-btn icon-btn--accent"
@@ -299,7 +356,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.2"
+            stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -313,13 +370,13 @@
           type="button"
           id="workspaceThemeBtn"
           class="icon-btn"
-          aria-label="Switch studio light or dark theme"
-          title="Toggle Studio Light / Dark"
+          aria-label="Switch darkroom or paper light theme"
+          title="Toggle Darkroom / Paper"
         >
           <svg
             id="wsIconSun"
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -335,8 +392,8 @@
           </svg>
           <svg
             id="wsIconMoon"
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -354,12 +411,12 @@
           type="button"
           id="helpBtn"
           class="icon-btn"
-          aria-label="Shortcuts, tips and FAQ"
-          title="Shortcuts &amp; FAQ (?)"
+          aria-label="Shortcuts and guide"
+          title="Shortcuts &amp; Guide (?)"
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -378,7 +435,7 @@
           type="button"
           id="copyBtn"
           class="btn btn--secondary"
-          title="Copy card PNG to clipboard (Ctrl/Cmd + Shift + C)"
+          title="Copy PNG to clipboard (Ctrl+Shift+C)"
         >
           <svg
             width="14"
@@ -386,7 +443,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.1"
+            stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -402,7 +459,7 @@
           id="shareBtn"
           class="icon-btn"
           aria-label="Share card or copy PNG"
-          title="Share Card (copies PNG on desktop)"
+          title="Share (copies PNG on desktop)"
         >
           <svg
             width="15"
@@ -410,7 +467,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.1"
+            stroke-width="2"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -427,7 +484,7 @@
           type="button"
           id="downloadBtn"
           class="btn btn--primary"
-          title="Download high-res image (Ctrl/Cmd + S)"
+          title="Export image (Ctrl+S)"
         >
           <svg
             width="14"
@@ -435,7 +492,7 @@
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.3"
+            stroke-width="2.2"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -466,22 +523,6 @@
             aria-selected="true"
             aria-controls="tab-content"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.1"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 20h9" />
-              <path
-                d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
-              />
-            </svg>
             <span>Content</span>
           </button>
 
@@ -493,25 +534,6 @@
             aria-selected="false"
             aria-controls="tab-style"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.1"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
-              <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
-              <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
-              <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
-              <path
-                d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"
-              />
-            </svg>
             <span>Style</span>
           </button>
 
@@ -523,21 +545,6 @@
             aria-selected="false"
             aria-controls="tab-layout"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.1"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <line x1="3" y1="9" x2="21" y2="9" />
-              <line x1="9" y1="21" x2="9" y2="9" />
-            </svg>
             <span>Layout</span>
           </button>
         </nav>
@@ -574,7 +581,7 @@
             <!-- Track Metadata -->
             <div class="section-block">
               <div class="section-head">
-                <span class="section-label">Track Info</span>
+                <span class="section-label">Track details</span>
                 <div class="section-actions">
                   <button
                     type="button"
@@ -590,7 +597,7 @@
                     class="btn btn--sm btn--accent"
                     title="Look up lyrics for this song title and artist"
                   >
-                    Find Lyrics
+                    Find lyrics
                   </button>
                 </div>
               </div>
@@ -620,7 +627,7 @@
 
               <div class="field">
                 <label for="albumInput" class="field-label"
-                  >Album / Note
+                  >Album or note
                   <span style="color: var(--ink-muted); font-weight: 400"
                     >(optional)</span
                   ></label
@@ -629,21 +636,21 @@
                   type="text"
                   id="albumInput"
                   class="input"
-                  placeholder="Album title or release year"
+                  placeholder="Album title or year"
                   maxlength="90"
                 />
               </div>
             </div>
 
-            <!-- Album Artwork -->
+            <!-- Album Artwork + Focal Crop -->
             <div class="section-block">
-              <span class="section-label">Cover Artwork</span>
+              <span class="section-label">Cover artwork</span>
               <div class="cover-row">
                 <img
                   id="coverThumb"
                   class="cover-thumb"
                   alt="Selected album cover preview"
-                  src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%228%22%20fill%3D%22%231b1e24%22%2F%3E%3C%2Fsvg%3E"
+                  src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%226%22%20fill%3D%22%231e1d1b%22%2F%3E%3C%2Fsvg%3E"
                 />
                 <div class="cover-controls">
                   <div class="cover-btn-row">
@@ -669,7 +676,7 @@
                     />
                   </div>
                   <span class="cover-hint"
-                    >Drag &amp; drop an image or press Ctrl+V anywhere</span
+                    >Drop an image on the canvas or press Ctrl+V</span
                   >
                 </div>
               </div>
@@ -685,11 +692,36 @@
                   placeholder="Or paste direct image URL…"
                 />
               </div>
+
+              <div class="inline-control-row">
+                <span class="inline-control-label">Cover crop</span>
+                <div
+                  class="seg-control"
+                  role="group"
+                  aria-label="Cover crop alignment"
+                >
+                  <button type="button" class="seg-btn" data-cover-focus="top">
+                    Top
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn is-active"
+                    data-cover-focus="center"
+                  >
+                    Center
+                  </button>
+                  <button
+                    type="button"
+                    class="seg-btn"
+                    data-cover-focus="bottom"
+                  >
+                    Bottom
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div class="divider"></div>
-
-            <!-- Lyrics Editor + Smart Cleaner -->
+            <!-- Lyrics Editor + Bilingual Subtitle Toggle -->
             <div class="section-block">
               <div class="section-head">
                 <span class="section-label">Lyrics</span>
@@ -698,17 +730,9 @@
                     type="button"
                     id="cleanLyricsBtn"
                     class="btn btn--sm btn--subtle"
-                    title="Strip [Chorus], timestamps &amp; extra blank lines"
+                    title="Strip [Chorus], timestamps and extra blank lines"
                   >
-                    Clean Paste
-                  </button>
-                  <button
-                    type="button"
-                    id="sampleCardBtn"
-                    class="btn btn--sm btn--subtle"
-                    title="Load another sample card"
-                  >
-                    Sample
+                    Clean paste
                   </button>
                 </div>
               </div>
@@ -719,12 +743,27 @@
                 rows="5"
                 placeholder="Write or paste your favorite lines here…"
               ></textarea>
+
+              <label class="toggle-row toggle-row--standalone">
+                <span>
+                  Alternating subtitles
+                  <span class="toggle-sub"
+                    >Style every 2nd line as a smaller translation</span
+                  >
+                </span>
+                <input
+                  type="checkbox"
+                  id="toggleDualLine"
+                  class="switch-input"
+                />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
             </div>
 
-            <!-- Line Spotlight Selector -->
+            <!-- Highlight Lines -->
             <div id="spotlightSection" class="section-block">
               <div class="section-head">
-                <span class="section-label">Spotlight Punchlines</span>
+                <span class="section-label">Highlight lines</span>
                 <button
                   type="button"
                   id="clearSpotlightBtn"
@@ -757,60 +796,64 @@
                 role="group"
                 aria-label="Background style"
               >
-                <button type="button" class="seg-btn" data-bg-mode="solid">
-                  Solid
-                </button>
                 <button
                   type="button"
                   class="seg-btn is-active"
-                  data-bg-mode="gradient"
+                  data-bg-mode="mesh"
                 >
+                  Mesh
+                </button>
+                <button type="button" class="seg-btn" data-bg-mode="gradient">
                   Gradient
                 </button>
+                <button type="button" class="seg-btn" data-bg-mode="solid">
+                  Solid
+                </button>
                 <button type="button" class="seg-btn" data-bg-mode="blur">
-                  Blur Art
+                  Blur
                 </button>
               </div>
             </div>
 
             <div id="extractedPaletteBlock" class="section-block" hidden>
               <div class="section-head">
-                <span class="section-label">From Album Cover</span>
+                <span class="section-label">From cover</span>
                 <button
                   type="button"
                   id="autoMatchCoverBtn"
                   class="btn btn--sm btn--accent"
                 >
-                  Auto Match
+                  Cycle cover
                 </button>
               </div>
               <div id="extractedSwatches" class="swatch-grid"></div>
             </div>
 
             <div class="section-block">
-              <span class="section-label">Color Presets</span>
+              <span class="section-label">Palettes</span>
               <div id="presetSwatches" class="swatch-grid"></div>
             </div>
 
             <div class="section-block">
-              <span class="section-label">Custom Colors</span>
+              <span class="section-label">Custom colors</span>
               <div class="color-pair">
                 <label class="color-chip" title="Primary background color">
-                  <input type="color" id="bgColorInput" value="#1e2430" />
+                  <input type="color" id="bgColorInput" value="#172233" />
                   <span>Base</span>
                 </label>
-                <label class="color-chip" title="Secondary gradient color">
-                  <input type="color" id="bgColor2Input" value="#0f1219" />
-                  <span>Accent</span>
+                <label
+                  class="color-chip"
+                  title="Secondary gradient or mesh color"
+                >
+                  <input type="color" id="bgColor2Input" value="#0d131d" />
+                  <span>Blend</span>
                 </label>
                 <label class="color-chip" title="Text color">
-                  <input type="color" id="textColorInput" value="#f8fafc" />
+                  <input type="color" id="textColorInput" value="#f3f5f8" />
                   <span>Text</span>
                 </label>
               </div>
             </div>
-
-            <div class="divider"></div>
 
             <div class="section-block">
               <span class="section-label">Typography</span>
@@ -848,7 +891,7 @@
             <div class="section-block">
               <div class="slider-field">
                 <div class="slider-meta">
-                  <label for="fontSizeRange">Lyric Size</label>
+                  <label for="fontSizeRange">Text size</label>
                   <span id="fontSizeVal" class="slider-val">44px</span>
                 </div>
                 <input
@@ -864,7 +907,7 @@
 
               <div class="slider-field">
                 <div class="slider-meta">
-                  <label for="lineHeightRange">Line Spacing</label>
+                  <label for="lineHeightRange">Line spacing</label>
                   <span id="lineHeightVal" class="slider-val">1.35×</span>
                 </div>
                 <input
@@ -883,7 +926,7 @@
           <!-- ==================== TAB 3: LAYOUT & EXPORT ==================== -->
           <section id="tab-layout" class="tab-panel" role="tabpanel" hidden>
             <div class="section-block">
-              <span class="section-label">Canvas Aspect Ratio</span>
+              <span class="section-label">Aspect ratio</span>
               <div
                 id="ratioGrid"
                 class="ratio-grid"
@@ -895,7 +938,7 @@
             <div class="section-block">
               <div class="slider-field">
                 <div class="slider-meta">
-                  <label for="paddingRange">Card Padding</label>
+                  <label for="paddingRange">Card padding</label>
                   <span id="paddingVal" class="slider-val">64px</span>
                 </div>
                 <input
@@ -911,8 +954,8 @@
 
               <div class="slider-field">
                 <div class="slider-meta">
-                  <label for="radiusRange">Corner Radius</label>
-                  <span id="radiusVal" class="slider-val">32px</span>
+                  <label for="radiusRange">Corner radius</label>
+                  <span id="radiusVal" class="slider-val">26px</span>
                 </div>
                 <input
                   type="range"
@@ -921,13 +964,13 @@
                   min="0"
                   max="64"
                   step="2"
-                  value="32"
+                  value="26"
                 />
               </div>
 
               <div class="slider-field" id="blurSliderField">
                 <div class="slider-meta">
-                  <label for="blurRange">Backdrop Blur</label>
+                  <label for="blurRange">Backdrop blur</label>
                   <span id="blurVal" class="slider-val">42px</span>
                 </div>
                 <input
@@ -943,8 +986,8 @@
 
               <div class="slider-field">
                 <div class="slider-meta">
-                  <label for="grainRange">Film Grain</label>
-                  <span id="grainVal" class="slider-val">18%</span>
+                  <label for="grainRange">Film grain</label>
+                  <span id="grainVal" class="slider-val">16%</span>
                 </div>
                 <input
                   type="range"
@@ -953,7 +996,7 @@
                   min="0"
                   max="60"
                   step="2"
-                  value="18"
+                  value="16"
                 />
               </div>
             </div>
@@ -963,10 +1006,8 @@
               <div class="toggle-list">
                 <label class="toggle-row">
                   <span>
-                    Album Artwork
-                    <span class="toggle-sub"
-                      >Display square cover art on card</span
-                    >
+                    Album artwork
+                    <span class="toggle-sub">Show cover art on card</span>
                   </span>
                   <input
                     type="checkbox"
@@ -979,9 +1020,9 @@
 
                 <label class="toggle-row">
                   <span>
-                    Playback Scrubber
+                    Playback scrubber
                     <span class="toggle-sub"
-                      >Progress bar using track duration</span
+                      >Timeline bar with track length</span
                     >
                   </span>
                   <input
@@ -992,11 +1033,37 @@
                   <span class="switch" aria-hidden="true"></span>
                 </label>
 
+                <div
+                  class="slider-field"
+                  id="playbackPosField"
+                  style="
+                    padding: 0.45rem 0 0.55rem;
+                    border-bottom: 1px solid var(--border);
+                  "
+                  hidden
+                >
+                  <div class="slider-meta">
+                    <label for="playbackPosRange">Scrubber position</label>
+                    <span id="playbackPosVal" class="slider-val"
+                      >1:11 / 3:12</span
+                    >
+                  </div>
+                  <input
+                    type="range"
+                    id="playbackPosRange"
+                    class="range-input"
+                    min="5"
+                    max="95"
+                    step="1"
+                    value="37"
+                  />
+                </div>
+
                 <label class="toggle-row">
                   <span>
-                    Editorial Quote Mark
+                    Quote mark
                     <span class="toggle-sub"
-                      >Oversized opening quote glyph</span
+                      >Opening editorial quotation mark</span
                     >
                   </span>
                   <input
@@ -1009,7 +1076,7 @@
 
                 <label class="toggle-row">
                   <span>
-                    Inner Card Frame
+                    Inner card frame
                     <span class="toggle-sub"
                       >Float card inside social canvas ratios</span
                     >
@@ -1025,11 +1092,9 @@
               </div>
             </div>
 
-            <div class="divider"></div>
-
-            <!-- Toggleable Footer Credit (Default ON, Freely Removable) -->
+            <!-- Toggleable Footer Credit -->
             <div class="section-block">
-              <span class="section-label">Footer Credit</span>
+              <span class="section-label">Footer credit</span>
               <div
                 class="seg-control"
                 role="group"
@@ -1058,15 +1123,15 @@
                   type="text"
                   id="customCreditInput"
                   class="input"
-                  placeholder="@yourhandle or custom caption"
+                  placeholder="@yourhandle or caption"
                   maxlength="48"
                 />
               </div>
             </div>
 
-            <!-- Export Format & Resolution -->
+            <!-- Export Output & Reset -->
             <div class="section-block">
-              <span class="section-label">Export Output</span>
+              <span class="section-label">Export</span>
               <div class="field-grid-2">
                 <div
                   class="seg-control"
@@ -1115,7 +1180,7 @@
                 class="btn btn--subtle"
                 style="width: 100%; margin-top: 0.2rem"
               >
-                Reset Card to Defaults
+                Reset card to defaults
               </button>
             </div>
           </section>
@@ -1124,12 +1189,12 @@
         <!-- Inspector Footer -->
         <footer class="inspector-footer">
           <span
-            >Built by
+            >Made by
             <a
               href="https://chinmayjha.tech"
               target="_blank"
               rel="noopener noreferrer"
-              style="color: var(--ink); font-weight: 600"
+              style="color: var(--ink); font-weight: 500"
               >Chinmay</a
             ></span
           >
@@ -1164,8 +1229,8 @@
 
         <div class="drop-overlay" aria-hidden="true">
           <svg
-            width="34"
-            height="34"
+            width="32"
+            height="32"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -1177,8 +1242,8 @@
             <circle cx="8.5" cy="8.5" r="1.5" />
             <polyline points="21 15 16 10 5 21" />
           </svg>
-          <div class="drop-overlay-title">Drop Cover Artwork</div>
-          <div class="drop-overlay-sub">Colors will auto-extract instantly</div>
+          <div class="drop-overlay-title">Drop cover artwork</div>
+          <div class="drop-overlay-sub">Colors extract automatically</div>
         </div>
 
         <div class="stage-bar">
@@ -1188,7 +1253,7 @@
             type="button"
             id="stageAutoColorBtn"
             class="stage-pill-btn"
-            title="Match card colors to album cover"
+            title="Cycle colors extracted from the cover"
           >
             <svg
               width="13"
@@ -1196,22 +1261,20 @@
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.1"
+              stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path
-                d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"
-              />
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
-            <span>Match Cover</span>
+            <span>Match cover</span>
           </button>
           <button
             type="button"
-            id="stageShuffleBtn"
+            id="stageRemixBtn"
             class="stage-pill-btn"
-            title="Cycle a curated sample card"
+            title="Try a different layout and font while keeping your song"
           >
             <svg
               width="13"
@@ -1219,7 +1282,7 @@
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.1"
+              stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
               aria-hidden="true"
@@ -1230,7 +1293,7 @@
               <line x1="15" y1="15" x2="21" y2="21" />
               <line x1="4" y1="4" x2="9" y2="9" />
             </svg>
-            <span>Sample</span>
+            <span>Remix look</span>
           </button>
         </div>
       </main>
@@ -1239,7 +1302,7 @@
     <!-- Shared Modal Backdrop -->
     <div id="backdrop" class="backdrop" aria-hidden="true"></div>
 
-    <!-- ==================== SHORTCUTS, TIPS & STUDIO FAQ MODAL ==================== -->
+    <!-- ==================== SHORTCUTS & STUDIO GUIDE MODAL ==================== -->
     <div
       id="helpModal"
       class="modal"
@@ -1250,9 +1313,7 @@
       tabindex="-1"
     >
       <div class="modal-header">
-        <h2 id="helpModalTitle" class="modal-title">
-          Shortcuts &amp; Studio Guide
-        </h2>
+        <h2 id="helpModalTitle" class="modal-title">Shortcuts &amp; Guide</h2>
         <button
           type="button"
           class="icon-btn"
@@ -1260,12 +1321,12 @@
           aria-label="Close modal"
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.2"
+            stroke-width="2.1"
             stroke-linecap="round"
             stroke-linejoin="round"
             aria-hidden="true"
@@ -1278,70 +1339,65 @@
 
       <div class="modal-body">
         <p>
-          <strong style="color: var(--ink)"
-            >Omni-Search &amp; Link Drop:</strong
-          >
-          Search any track across Spotify, Apple Music, and Deezer—or paste full
-          or short links from
+          <strong style="color: var(--ink)">Search or link drop:</strong> Type
+          any song name or paste a link from
           <strong style="color: var(--ink)">Spotify</strong>,
-          <strong style="color: var(--ink)">Apple Music</strong>,
-          <strong style="color: var(--ink)">YouTube</strong>, or
-          <strong style="color: var(--ink)">YouTube Music</strong> to pull
-          high-res artwork and clickable lyrics.
+          <strong style="color: var(--ink)">Apple Music</strong>, or
+          <strong style="color: var(--ink)">YouTube</strong> to pull square
+          cover art, real duration, and clickable lyrics.
         </p>
         <p>
-          <strong style="color: var(--ink)">Instant Cover Import:</strong> Drag
-          &amp; drop any image onto the artboard or press <kbd>Ctrl</kbd>+<kbd
-            >V</kbd
-          >
-          to paste cover art straight from your clipboard.
+          <strong style="color: var(--ink)">Quick cover import:</strong> Drop
+          any image onto the preview or press <kbd>Ctrl</kbd>+<kbd>V</kbd> to
+          paste artwork straight from your clipboard.
         </p>
 
         <div class="shortcut-grid">
-          <span>Focus Song / Link Search</span>
+          <span>Focus song or link search</span>
           <span class="kbd-group"><kbd>/</kbd></span>
 
-          <span>Export Card Image</span>
+          <span>Undo / Redo</span>
+          <span class="kbd-group"><kbd>Ctrl</kbd><kbd>Z</kbd></span>
+
+          <span>Export image</span>
           <span class="kbd-group"><kbd>Ctrl</kbd><kbd>S</kbd></span>
 
-          <span>Copy PNG to Clipboard</span>
+          <span>Copy PNG to clipboard</span>
           <span class="kbd-group"
             ><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>C</kbd></span
           >
 
-          <span>Paste Cover From Clipboard</span>
+          <span>Paste cover image</span>
           <span class="kbd-group"><kbd>Ctrl</kbd><kbd>V</kbd></span>
 
-          <span>Open Shortcuts</span>
+          <span>Open this guide</span>
           <span class="kbd-group"><kbd>?</kbd></span>
         </div>
 
         <div class="faq-list">
           <div class="faq-item">
-            <h3>Can I remove or edit the footer credit?</h3>
+            <h3>How does Alternating subtitles work?</h3>
             <p>
-              Yes — open the <strong>Layout</strong> tab and toggle Footer
-              Credit to <strong>None</strong>, <strong>LyricsCard</strong>, or
-              your own custom <code>@handle</code>. There are no forced
-              watermarks.
+              Turn on <strong>Alternating subtitles</strong> under the lyrics
+              box and write pairs of lines (for example, a Hindi or Japanese
+              lyric on line 1 and its English translation on line 2). Every
+              second line automatically styles smaller and softer.
+            </p>
+          </div>
+          <div class="faq-item">
+            <h3>Can I remove or change the footer credit?</h3>
+            <p>
+              Yes — open the <strong>Layout</strong> tab and switch Footer
+              credit to <strong>None</strong>, <strong>LyricsCard</strong>, or
+              your own custom <code>@handle</code>. No watermarks are forced.
             </p>
           </div>
           <div class="faq-item">
             <h3>How does Share work on desktop vs. mobile?</h3>
             <p>
-              Mobile browsers open the native share sheet with your PNG/JPG
-              attached. Desktop browsers without Web Share (like Firefox) copy
-              the high-res PNG straight to your clipboard so you can paste it
-              into Discord, X, or WhatsApp Web.
-            </p>
-          </div>
-          <div class="faq-item">
-            <h3>What if a brand-new song isn't in open lyrics databases?</h3>
-            <p>
-              Click <strong>Web</strong> next to <strong>Find Lyrics</strong> to
-              look it up on Google, paste the lines in, and click
-              <strong>Clean Paste</strong> to strip <code>[Chorus]</code> tags
-              and timestamps automatically.
+              Mobile browsers open your native share sheet with the image
+              attached. Desktop browsers without native sharing (like Firefox)
+              copy the high-res PNG straight to your clipboard.
             </p>
           </div>
         </div>
