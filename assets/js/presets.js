@@ -1,6 +1,7 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Templates, Aspect Ratios, Typography, Palettes & Samples
+ * LYRICSCARD — Studio Presets, Editorial Typography, Mesh Palettes & Migration
+ * Version 3.0 — Album-Driven Warm Monochrome Studio
  * ==========================================================================
  */
 
@@ -10,7 +11,7 @@
   window.LyricsCard = window.LyricsCard || {};
 
   // ------------------------------------------------------------------------
-  // 1. STORAGE & API CONFIG CONSTANTS
+  // 1. STUDIO & API CONFIG
   // ------------------------------------------------------------------------
   const CONFIG = {
     apiBaseUrl: "https://lyricscard-api.chinmayjha2021.workers.dev",
@@ -18,59 +19,47 @@
     workspaceStorageKey: "lyricscard_workspace_v2",
     brandCredit: "lyrics.chinmayjha.tech",
     maxPickedLines: 8,
+    maxHistorySteps: 30,
   };
 
   // ------------------------------------------------------------------------
-  // 2. PROCEDURAL VECTOR COVER GENERATOR (Zero External Hotlinks / CORS-Free)
+  // 2. MINIMAL ARCHIVAL SLEEVE GENERATOR (CORS-FREE STARTER ARTWORK)
   // ------------------------------------------------------------------------
   function createArtworkDataUrl({
-    bg1 = "#1e293b",
-    bg2 = "#0f172a",
-    accent = "#38bdf8",
-    accent2 = "#f59e0b",
-    motif = "orb",
+    bg1 = "#1c2838",
+    bg2 = "#0f151e",
+    accent = "#c8a97e",
+    accent2 = "#5b7c99",
+    motif = "sleeve",
   } = {}) {
-    let shapes = "";
-    if (motif === "vinyl") {
-      shapes = `
-        <circle cx="300" cy="300" r="210" fill="#111215" stroke="${accent}" stroke-opacity="0.35" stroke-width="4"/>
-        <circle cx="300" cy="300" r="150" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
-        <circle cx="300" cy="300" r="108" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>
-        <circle cx="300" cy="300" r="68" fill="${accent}"/>
-        <circle cx="300" cy="300" r="16" fill="#111215"/>
-      `;
-    } else if (motif === "dusk") {
-      shapes = `
-        <circle cx="300" cy="250" r="138" fill="${accent}"/>
-        <rect x="0" y="340" width="600" height="260" fill="${bg2}" fill-opacity="0.72"/>
-        <rect x="110" y="378" width="380" height="10" rx="5" fill="${accent}" fill-opacity="0.45"/>
-        <rect x="165" y="408" width="270" height="8" rx="4" fill="${accent2}" fill-opacity="0.35"/>
-        <rect x="215" y="436" width="170" height="6" rx="3" fill="${accent}" fill-opacity="0.25"/>
-      `;
-    } else if (motif === "minimal") {
-      shapes = `
-        <rect x="86" y="86" width="428" height="428" rx="28" fill="none" stroke="${accent}" stroke-opacity="0.4" stroke-width="4"/>
-        <circle cx="240" cy="270" r="130" fill="${accent}" fill-opacity="0.75"/>
-        <circle cx="360" cy="340" r="110" fill="${accent2}" fill-opacity="0.65"/>
+    let art = "";
+    if (motif === "sleeve") {
+      art = `
+        <circle cx="300" cy="300" r="218" fill="${accent2}" fill-opacity="0.22"/>
+        <circle cx="300" cy="300" r="146" fill="none" stroke="${accent}" stroke-opacity="0.55" stroke-width="2"/>
+        <circle cx="300" cy="300" r="92" fill="${accent}" fill-opacity="0.88"/>
+        <circle cx="300" cy="300" r="18" fill="${bg2}"/>
+        <line x1="64" y1="518" x2="536" y2="518" stroke="${accent}" stroke-opacity="0.32" stroke-width="1.5"/>
+        <line x1="64" y1="82" x2="210" y2="82" stroke="${accent}" stroke-opacity="0.32" stroke-width="1.5"/>
       `;
     } else {
-      shapes = `
-        <circle cx="190" cy="210" r="185" fill="${accent}" fill-opacity="0.72"/>
-        <circle cx="425" cy="395" r="200" fill="${accent2}" fill-opacity="0.64"/>
-        <circle cx="300" cy="300" r="95" fill="#ffffff" fill-opacity="0.1"/>
+      art = `
+        <rect x="76" y="76" width="448" height="448" fill="none" stroke="${accent}" stroke-opacity="0.35" stroke-width="2"/>
+        <circle cx="300" cy="300" r="168" fill="${accent2}" fill-opacity="0.45"/>
+        <circle cx="300" cy="300" r="78" fill="${accent}" fill-opacity="0.82"/>
       `;
     }
 
     const svg = `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
         <defs>
-          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="${bg1}"/>
             <stop offset="100%" stop-color="${bg2}"/>
           </linearGradient>
         </defs>
-        <rect width="600" height="600" fill="url(#g)"/>
-        ${shapes}
+        <rect width="600" height="600" fill="url(#sg)"/>
+        ${art}
       </svg>
     `.trim();
 
@@ -84,44 +73,44 @@
     {
       id: "classic",
       name: "Classic",
-      desc: "Clean streaming-style floating lyric card",
+      desc: "Floating lyric card with track header",
       thumbSvg: `
         <svg viewBox="0 0 44 36" width="44" height="36" fill="none" aria-hidden="true">
-          <rect x="4" y="4" width="36" height="28" rx="4" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-opacity="0.35"/>
-          <rect x="8" y="8" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.75"/>
-          <rect x="17" y="9" width="14" height="2" rx="1" fill="currentColor" fill-opacity="0.7"/>
-          <rect x="17" y="12.5" width="9" height="1.5" rx="0.75" fill="currentColor" fill-opacity="0.4"/>
-          <rect x="8" y="19" width="26" height="2.4" rx="1.2" fill="currentColor" fill-opacity="0.85"/>
-          <rect x="8" y="23.5" width="20" height="2.4" rx="1.2" fill="currentColor" fill-opacity="0.6"/>
+          <rect x="4" y="4" width="36" height="28" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.35"/>
+          <rect x="8" y="8" width="7" height="7" rx="1" fill="currentColor" fill-opacity="0.72"/>
+          <rect x="17" y="9" width="14" height="2" rx="1" fill="currentColor" fill-opacity="0.68"/>
+          <rect x="17" y="12.5" width="9" height="1.5" rx="0.75" fill="currentColor" fill-opacity="0.38"/>
+          <rect x="8" y="19" width="26" height="2.2" rx="1" fill="currentColor" fill-opacity="0.85"/>
+          <rect x="8" y="23.5" width="20" height="2.2" rx="1" fill="currentColor" fill-opacity="0.55"/>
         </svg>
       `,
     },
     {
       id: "glass",
       name: "Glass",
-      desc: "Frosted translucent card over blurred artwork",
+      desc: "Frosted translucent card over soft blurred art",
       thumbSvg: `
         <svg viewBox="0 0 44 36" width="44" height="36" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="40" height="32" rx="4" fill="currentColor" fill-opacity="0.08"/>
-          <circle cx="13" cy="11" r="7" fill="currentColor" fill-opacity="0.24"/>
-          <circle cx="32" cy="25" r="8" fill="currentColor" fill-opacity="0.18"/>
-          <rect x="7" y="6" width="30" height="24" rx="4" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-opacity="0.55"/>
-          <rect x="11" y="12" width="22" height="2.2" rx="1" fill="currentColor" fill-opacity="0.85"/>
-          <rect x="11" y="16.5" width="16" height="2.2" rx="1" fill="currentColor" fill-opacity="0.55"/>
-          <rect x="11" y="24" width="22" height="1.5" rx="0.75" fill="currentColor" fill-opacity="0.4"/>
+          <rect x="2" y="2" width="40" height="32" rx="3" fill="currentColor" fill-opacity="0.06"/>
+          <circle cx="13" cy="11" r="7" fill="currentColor" fill-opacity="0.22"/>
+          <circle cx="32" cy="25" r="8" fill="currentColor" fill-opacity="0.16"/>
+          <rect x="7" y="6" width="30" height="24" rx="3" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-opacity="0.52"/>
+          <rect x="11" y="12" width="22" height="2" rx="1" fill="currentColor" fill-opacity="0.84"/>
+          <rect x="11" y="16.5" width="16" height="2" rx="1" fill="currentColor" fill-opacity="0.52"/>
+          <rect x="11" y="24" width="22" height="1.5" rx="0.75" fill="currentColor" fill-opacity="0.36"/>
         </svg>
       `,
     },
     {
       id: "editorial",
       name: "Editorial",
-      desc: "Magazine poster typography with gallery credits",
+      desc: "Print poster layout with gallery colophon",
       thumbSvg: `
         <svg viewBox="0 0 44 36" width="44" height="36" fill="none" aria-hidden="true">
-          <rect x="4" y="3" width="36" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-opacity="0.35"/>
-          <rect x="9" y="8" width="26" height="2.8" rx="1.2" fill="currentColor" fill-opacity="0.88"/>
-          <rect x="9" y="13" width="22" height="2.8" rx="1.2" fill="currentColor" fill-opacity="0.75"/>
-          <rect x="9" y="18" width="15" height="2.8" rx="1.2" fill="currentColor" fill-opacity="0.55"/>
+          <rect x="4" y="3" width="36" height="30" rx="2" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.35"/>
+          <rect x="9" y="8" width="26" height="2.5" rx="1" fill="currentColor" fill-opacity="0.86"/>
+          <rect x="9" y="13" width="22" height="2.5" rx="1" fill="currentColor" fill-opacity="0.7"/>
+          <rect x="9" y="18" width="15" height="2.5" rx="1" fill="currentColor" fill-opacity="0.5"/>
           <line x1="9" y1="24.5" x2="35" y2="24.5" stroke="currentColor" stroke-opacity="0.3"/>
           <rect x="9" y="27.5" width="14" height="1.8" rx="0.9" fill="currentColor" fill-opacity="0.55"/>
         </svg>
@@ -130,27 +119,27 @@
     {
       id: "polaroid",
       name: "Polaroid",
-      desc: "Matte instant-film print with lyric caption",
+      desc: "Matte archival film frame with caption",
       thumbSvg: `
         <svg viewBox="0 0 44 36" width="44" height="36" fill="none" aria-hidden="true">
-          <rect x="9" y="3" width="26" height="30" rx="2.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-opacity="0.5"/>
-          <rect x="12" y="6" width="20" height="15" rx="1.5" fill="currentColor" fill-opacity="0.55"/>
+          <rect x="9" y="3" width="26" height="30" rx="2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.48"/>
+          <rect x="12" y="6" width="20" height="15" rx="1" fill="currentColor" fill-opacity="0.52"/>
           <rect x="13" y="24" width="18" height="2" rx="1" fill="currentColor" fill-opacity="0.8"/>
-          <rect x="16" y="28" width="12" height="1.6" rx="0.8" fill="currentColor" fill-opacity="0.5"/>
+          <rect x="16" y="28" width="12" height="1.5" rx="0.75" fill="currentColor" fill-opacity="0.48"/>
         </svg>
       `,
     },
     {
       id: "vinyl",
       name: "Vinyl",
-      desc: "Record sleeve header with peeking vinyl disc",
+      desc: "Record sleeve header with peeking LP disc",
       thumbSvg: `
         <svg viewBox="0 0 44 36" width="44" height="36" fill="none" aria-hidden="true">
-          <rect x="4" y="4" width="36" height="28" rx="4" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-opacity="0.35"/>
-          <circle cx="23" cy="13" r="6" fill="currentColor" fill-opacity="0.45"/>
-          <rect x="11" y="7" width="12" height="12" rx="1.5" fill="currentColor" fill-opacity="0.85"/>
-          <rect x="10" y="22.5" width="24" height="2.2" rx="1" fill="currentColor" fill-opacity="0.8"/>
-          <rect x="10" y="26.5" width="17" height="2" rx="1" fill="currentColor" fill-opacity="0.5"/>
+          <rect x="4" y="4" width="36" height="28" rx="3" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.35"/>
+          <circle cx="23" cy="13" r="6" fill="currentColor" fill-opacity="0.44"/>
+          <rect x="11" y="7" width="12" height="12" rx="1" fill="currentColor" fill-opacity="0.82"/>
+          <rect x="10" y="22.5" width="24" height="2" rx="1" fill="currentColor" fill-opacity="0.8"/>
+          <rect x="10" y="26.5" width="17" height="2" rx="1" fill="currentColor" fill-opacity="0.48"/>
         </svg>
       `,
     },
@@ -163,7 +152,7 @@
     {
       id: "auto",
       label: "Auto",
-      sub: "Card",
+      sub: "Fit",
       width: 1080,
       height: null,
       glyphW: 15,
@@ -208,309 +197,320 @@
   ];
 
   // ------------------------------------------------------------------------
-  // 5. SIX TYPOGRAPHY PRESETS (ALL INCLUDE NOTO SANS DEVANAGARI FALLBACK)
+  // 5. SIX EDITORIAL TYPOGRAPHY PRESETS (+ LEGACY V2 ID MIGRATION)
   // ------------------------------------------------------------------------
   const FONTS = [
     {
-      id: "jakarta",
-      name: "Modern Sans",
+      id: "inter",
+      name: "Clean Sans",
       sample: "Midnight",
       family:
-        '"Plus Jakarta Sans", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif',
-      weight: 700,
-      italic: false,
-      letterSpacing: "-0.015em",
-      lineScale: 1.0,
-    },
-    {
-      id: "grotesk",
-      name: "Studio Grotesk",
-      sample: "Starlight",
-      family:
-        '"Space Grotesk", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif',
+        '"Inter", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, sans-serif',
+      loadSpec: '700 44px "Inter"',
       weight: 700,
       italic: false,
       letterSpacing: "-0.02em",
-      lineScale: 0.98,
+      sizeScale: 1.0,
+      lineScale: 1.0,
     },
     {
-      id: "serif",
+      id: "instrument",
       name: "Editorial Serif",
       sample: "Solitude",
-      family: '"Playfair Display", "Noto Sans Devanagari", Georgia, serif',
-      weight: 700,
+      family: '"Instrument Serif", "Noto Sans Devanagari", Georgia, serif',
+      loadSpec: '400 48px "Instrument Serif"',
+      weight: 400, // Instrument Serif native weight is 400
       italic: false,
-      letterSpacing: "-0.005em",
-      lineScale: 1.04,
+      letterSpacing: "0.005em",
+      sizeScale: 1.2,
+      lineScale: 0.94,
     },
     {
       id: "italic",
       name: "Poetic Italic",
       sample: "Nostalgia",
       family: '"Playfair Display", "Noto Sans Devanagari", Georgia, serif',
+      loadSpec: 'italic 600 44px "Playfair Display"',
       weight: 600,
       italic: true,
       letterSpacing: "0px",
-      lineScale: 1.06,
+      sizeScale: 1.02,
+      lineScale: 1.04,
+    },
+    {
+      id: "syne",
+      name: "Bold Display",
+      sample: "Starlight",
+      family: '"Syne", "Noto Sans Devanagari", -apple-system, sans-serif',
+      loadSpec: '700 44px "Syne"',
+      weight: 700,
+      italic: false,
+      letterSpacing: "-0.025em",
+      sizeScale: 0.94,
+      lineScale: 1.02,
     },
     {
       id: "mono",
-      name: "Liner Mono",
-      sample: "TRACK_04",
+      name: "Liner Notes",
+      sample: "SIDE A · 04",
       family:
-        '"JetBrains Mono", "Noto Sans Devanagari", ui-monospace, monospace',
-      weight: 600,
+        '"IBM Plex Mono", "Noto Sans Devanagari", ui-monospace, monospace',
+      loadSpec: '500 40px "IBM Plex Mono"',
+      weight: 500,
       italic: false,
-      letterSpacing: "-0.025em",
-      lineScale: 1.02,
+      letterSpacing: "-0.02em",
+      sizeScale: 0.84,
+      lineScale: 1.1,
     },
     {
       id: "devanagari",
       name: "Devanagari",
       sample: "सफर · Hindi",
-      family: '"Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif',
+      family: '"Noto Sans Devanagari", "Inter", sans-serif',
+      loadSpec: '700 44px "Noto Sans Devanagari"',
       weight: 700,
       italic: false,
       letterSpacing: "0px",
-      lineScale: 1.12,
+      sizeScale: 0.98,
+      lineScale: 1.14,
     },
   ];
 
+  const LEGACY_FONT_MAP = {
+    jakarta: "inter",
+    grotesk: "syne",
+    serif: "instrument",
+  };
+
   // ------------------------------------------------------------------------
-  // 6. CURATED EDITORIAL COLOR PALETTES
+  // 6. ANALOG RECORD-SLEEVE COLOR PALETTES (EACH WITH 4-COLOR MESH STOPS)
   // ------------------------------------------------------------------------
   const PALETTES = [
     {
-      id: "obsidian",
-      name: "Obsidian Slate",
-      bgColor: "#1b202b",
-      bgColor2: "#0d1017",
-      textColor: "#f8fafc",
+      id: "midnight-blue",
+      name: "Midnight Pressing",
+      bgColor: "#172233",
+      bgColor2: "#0d131d",
+      meshColors: ["#223854", "#131c2b", "#3d556e", "#0c1119"],
+      textColor: "#f3f5f8",
     },
     {
-      id: "forest",
-      name: "Deep Pine",
-      bgColor: "#14342b",
-      bgColor2: "#091b16",
-      textColor: "#ecfdf5",
+      id: "warm-ink",
+      name: "Darkroom Ink",
+      bgColor: "#1b1a18",
+      bgColor2: "#100f0e",
+      meshColors: ["#2d2925", "#171614", "#443a31", "#0e0d0c"],
+      textColor: "#f4f1ea",
     },
     {
-      id: "crimson",
-      name: "Velvet Wine",
-      bgColor: "#5c1728",
-      bgColor2: "#290912",
-      textColor: "#fff1f2",
+      id: "oxblood",
+      name: "Oxblood Vinyl",
+      bgColor: "#4f1722",
+      bgColor2: "#21090e",
+      meshColors: ["#722232", "#3a1019", "#8c3b32", "#1a070b"],
+      textColor: "#fbf1f2",
     },
     {
-      id: "cobalt",
-      name: "Midnight Blue",
-      bgColor: "#172e5c",
-      bgColor2: "#0b1630",
-      textColor: "#eff6ff",
+      id: "pine-sleeve",
+      name: "Forest Sleeve",
+      bgColor: "#173128",
+      bgColor2: "#0b1914",
+      meshColors: ["#234a3c", "#12261f", "#3f5d47", "#0a1511"],
+      textColor: "#eef6f2",
     },
     {
-      id: "amber",
-      name: "Warm Terracotta",
-      bgColor: "#7a3418",
-      bgColor2: "#381508",
-      textColor: "#fff7ed",
+      id: "terracotta",
+      name: "Burnt Clay",
+      bgColor: "#6e331e",
+      bgColor2: "#2f140b",
+      meshColors: ["#8f4528", "#4d2214", "#a8663a", "#260f08"],
+      textColor: "#fbf5ef",
     },
     {
-      id: "violet",
-      name: "Dusk Plum",
-      bgColor: "#3b1d5e",
-      bgColor2: "#180b29",
-      textColor: "#f5f3ff",
+      id: "espresso",
+      name: "Warm Espresso",
+      bgColor: "#33251d",
+      bgColor2: "#17100c",
+      meshColors: ["#523b2d", "#261b15", "#6e513c", "#130d0a"],
+      textColor: "#f7f1e8",
     },
     {
-      id: "teal",
-      name: "Ocean Slate",
-      bgColor: "#13424d",
-      bgColor2: "#082026",
-      textColor: "#ecfeff",
+      id: "dusk-plum",
+      name: "Dusk Indigo",
+      bgColor: "#2d1f42",
+      bgColor2: "#140e21",
+      meshColors: ["#483166", "#231736", "#5e3f63", "#110b1c"],
+      textColor: "#f5f2fa",
     },
     {
-      id: "paper",
-      name: "Warm Cream",
-      bgColor: "#f3ede2",
-      bgColor2: "#e2d6c3",
-      textColor: "#1c1917",
+      id: "archival-paper",
+      name: "Archival Paper",
+      bgColor: "#f1ece2",
+      bgColor2: "#dfd6c7",
+      meshColors: ["#f6f2ea", "#e3dacb", "#e8dfd0", "#d4c8b5"],
+      textColor: "#191816",
     },
     {
-      id: "mist",
-      name: "Powder Sky",
-      bgColor: "#c8d9ee",
-      bgColor2: "#9fb9db",
-      textColor: "#0f172a",
+      id: "slate-mist",
+      name: "Washed Denim",
+      bgColor: "#cfd8e3",
+      bgColor2: "#aebdce",
+      meshColors: ["#dbe3ec", "#bcc9d9", "#c8d2dc", "#9fb0c4"],
+      textColor: "#141a22",
     },
     {
-      id: "blush",
-      name: "Muted Rose",
-      bgColor: "#eed5d9",
-      bgColor2: "#d8b2b9",
-      textColor: "#261217",
+      id: "linen-rose",
+      name: "Faded Rose",
+      bgColor: "#e8d6d4",
+      bgColor2: "#cfb6b3",
+      meshColors: ["#f0e1df", "#d8c0bd", "#e2cbc3", "#c4a8a5"],
+      textColor: "#241718",
     },
   ];
 
   // ------------------------------------------------------------------------
-  // 7. CURATED SAMPLE CARDS (Includes Hindi/Devanagari Showcase)
+  // 7. ONE-TAP QUICK-PICK REAL TRACKS (SHOWN WHEN SEARCH BAR IS EMPTY)
   // ------------------------------------------------------------------------
-  const SAMPLES = [
+  const QUICK_PICKS = [
     {
-      song: "After Hours",
-      artist: "Late Night Radio",
-      album: "City Lights · 2024",
-      durationSec: 214,
-      lyrics:
-        "We kept the headlights low along the coast,\nChasing the quiet songs we loved the most.\nSome nights stay bright long after they are gone,\nHolding their rhythm till the morning comes.",
-      spotlightLines: [2],
+      label: "Blinding Lights",
+      sub: "The Weeknd",
+      query: "Blinding Lights The Weeknd",
+    },
+    {
+      label: "Choo Lo",
+      sub: "The Local Train",
+      query: "Choo Lo The Local Train",
+    },
+    { label: "Yellow", sub: "Coldplay", query: "Yellow Coldplay" },
+    {
+      label: "Kun Faya Kun",
+      sub: "A.R. Rahman",
+      query: "Kun Faya Kun A.R. Rahman",
+    },
+  ];
+
+  // ------------------------------------------------------------------------
+  // 8. REMIX LOOK RECIPES (SHUFFLES VISUAL STYLE ONLY — KEEPS YOUR SONG)
+  // ------------------------------------------------------------------------
+  const REMIX_RECIPES = [
+    {
+      name: "Fluid Mesh Classic",
       template: "classic",
-      bgMode: "gradient",
-      bgColor: "#1d2738",
-      bgColor2: "#0c111a",
-      textColor: "#f8fafc",
-      fontId: "jakarta",
+      bgMode: "mesh",
+      fontId: "inter",
       align: "left",
-      coverSrc: createArtworkDataUrl({
-        bg1: "#1d2d44",
-        bg2: "#0b1320",
-        accent: "#38bdf8",
-        accent2: "#f59e0b",
-        motif: "dusk",
-      }),
+      showQuotes: false,
+      showPlayerBar: false,
+      showOuterFrame: true,
+      paletteSlot: 0,
     },
     {
-      song: "अधूरी शाम",
-      artist: "सफर बैंड",
-      album: "ख़ामोशियाँ · Acoustic",
-      durationSec: 248,
-      lyrics:
-        "ख़ामोशियों में भी एक धुन बाकी है,\nगुज़रे हुए लम्हों की खुश्बू बाकी है।\nजो कह न सके हम उन सर्द रातों में,\nवो हर एक लफ़्ज़ इस गीत में बाकी है।",
-      spotlightLines: [0, 3],
+      name: "Editorial Print",
       template: "editorial",
-      bgMode: "gradient",
-      bgColor: "#5c1728",
-      bgColor2: "#260911",
-      textColor: "#fff1f2",
-      fontId: "devanagari",
+      bgMode: "mesh",
+      fontId: "instrument",
       align: "left",
-      coverSrc: createArtworkDataUrl({
-        bg1: "#6b1b2e",
-        bg2: "#280912",
-        accent: "#fb7185",
-        accent2: "#fbbf24",
-        motif: "minimal",
-      }),
+      showQuotes: true,
+      showPlayerBar: false,
+      showOuterFrame: true,
+      paletteSlot: 1,
     },
     {
-      song: "Velvet Static",
-      artist: "The Paper Kites Club",
-      album: "Side B Pressing",
-      durationSec: 196,
-      lyrics:
-        "Spin the record slower when the rain begins,\nLet the needle find where the chorus lives.\nEvery scratch is proof we played it loud.",
-      spotlightLines: [2],
-      template: "vinyl",
-      bgMode: "gradient",
-      bgColor: "#14342b",
-      bgColor2: "#081713",
-      textColor: "#ecfdf5",
-      fontId: "grotesk",
-      align: "left",
-      coverSrc: createArtworkDataUrl({
-        bg1: "#184539",
-        bg2: "#091b16",
-        accent: "#34d399",
-        accent2: "#a7f3d0",
-        motif: "vinyl",
-      }),
-    },
-    {
-      song: "Sunday Polaroid",
-      artist: "Warm Tape Ensemble",
-      album: "Analog Memories",
-      durationSec: 184,
-      lyrics:
-        "Coffee cooling by the open window sill,\nHalf a verse written on a grocery bill.\nNothing to prove and nowhere else to be.",
-      spotlightLines: [],
-      template: "polaroid",
-      bgMode: "solid",
-      bgColor: "#e8dfd1",
-      bgColor2: "#d6c8b4",
-      textColor: "#1c1917",
-      fontId: "serif",
-      align: "center",
-      coverSrc: createArtworkDataUrl({
-        bg1: "#b45309",
-        bg2: "#451a03",
-        accent: "#fbbf24",
-        accent2: "#f87171",
-        motif: "orb",
-      }),
-    },
-    {
-      song: "Neon Rain",
-      artist: "Midnight Cassette",
-      album: "Transmission 09",
-      durationSec: 229,
-      lyrics:
-        "Every streetlamp blurs into a golden line,\nHeadphones turned up just to bend the time.\nPlay it back once more before the night fades out.",
-      spotlightLines: [1],
+      name: "Frosted Listening",
       template: "glass",
       bgMode: "blur",
-      bgColor: "#172e5c",
-      bgColor2: "#0b1630",
-      textColor: "#f8fafc",
       fontId: "italic",
       align: "left",
-      coverSrc: createArtworkDataUrl({
-        bg1: "#2563eb",
-        bg2: "#1e1b4b",
-        accent: "#ec4899",
-        accent2: "#38bdf8",
-        motif: "orb",
-      }),
+      showQuotes: false,
+      showPlayerBar: true,
+      showOuterFrame: true,
+      paletteSlot: 2,
+    },
+    {
+      name: "Vinyl Liner Notes",
+      template: "vinyl",
+      bgMode: "gradient",
+      fontId: "mono",
+      align: "left",
+      showQuotes: false,
+      showPlayerBar: false,
+      showOuterFrame: true,
+      paletteSlot: 0,
+    },
+    {
+      name: "Archival Polaroid",
+      template: "polaroid",
+      bgMode: "mesh",
+      fontId: "instrument",
+      align: "center",
+      showQuotes: false,
+      showPlayerBar: false,
+      showOuterFrame: true,
+      paletteSlot: 3,
+    },
+    {
+      name: "Bold Poster",
+      template: "editorial",
+      bgMode: "solid",
+      fontId: "syne",
+      align: "center",
+      showQuotes: false,
+      showPlayerBar: true,
+      showOuterFrame: false,
+      paletteSlot: 1,
     },
   ];
 
   // ------------------------------------------------------------------------
-  // 8. DEFAULT STUDIO STATE (Footer Credit Default ON, Toggleable OFF)
+  // 9. DEFAULT STUDIO STATE (CLASSIC PUBLIC-DOMAIN STARTER — NO FAKE BANDS)
   // ------------------------------------------------------------------------
-  const firstSample = SAMPLES[0];
+  const starterPalette = PALETTES[0];
 
   const DEFAULT_STATE = {
-    song: firstSample.song,
-    artist: firstSample.artist,
-    album: firstSample.album,
-    durationSec: firstSample.durationSec,
-    lyrics: firstSample.lyrics,
-    coverSrc: firstSample.coverSrc,
+    song: "Blue Skies",
+    artist: "Irving Berlin",
+    album: "1926 Standard",
+    durationSec: 192,
+    lyrics:
+      "Blue skies smiling at me,\nNothing but blue skies do I see.\nBluebirds singing a song,\nNothing but bluebirds all day long.",
+    coverSrc: createArtworkDataUrl({
+      bg1: "#1d2d42",
+      bg2: "#0e1520",
+      accent: "#d6b88d",
+      accent2: "#5a7ea3",
+      motif: "sleeve",
+    }),
     coverUrl: "",
-    spotlightLines: [...firstSample.spotlightLines],
+    spotlightLines: [1],
 
-    template: firstSample.template,
-    bgMode: firstSample.bgMode,
-    bgColor: firstSample.bgColor,
-    bgColor2: firstSample.bgColor2,
-    textColor: firstSample.textColor,
+    template: "classic",
+    bgMode: "mesh",
+    bgColor: starterPalette.bgColor,
+    bgColor2: starterPalette.bgColor2,
+    meshColors: [...starterPalette.meshColors],
+    textColor: starterPalette.textColor,
 
-    fontId: firstSample.fontId,
-    align: firstSample.align,
+    fontId: "instrument",
+    align: "left",
     fontSize: 44,
     lineHeight: 1.35,
+    dualLineMode: false,
 
     ratio: "square",
     padding: 64,
-    radius: 32,
+    radius: 26,
     blur: 42,
-    grain: 18,
+    grain: 16,
+    coverFocus: "center",
+    playbackPos: 0.37,
 
     showCover: true,
     showPlayerBar: false,
     showQuotes: false,
     showOuterFrame: true,
 
-    creditMode: "brand", // Default ON ("brand"), freely switchable to "none" or "custom"
+    creditMode: "brand",
     customCredit: "",
 
     exportFormat: "png",
@@ -518,7 +518,7 @@
   };
 
   // ------------------------------------------------------------------------
-  // 9. HELPERS
+  // 10. LOOKUP, CONTRAST, TEXT CLEANER & SAFE STATE MIGRATION HELPERS
   // ------------------------------------------------------------------------
   function getTemplateById(id) {
     return TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
@@ -529,12 +529,13 @@
   }
 
   function getFontById(id) {
-    return FONTS.find((f) => f.id === id) || FONTS[0];
+    const mapped = LEGACY_FONT_MAP[id] || id;
+    return FONTS.find((f) => f.id === mapped) || FONTS[0];
   }
 
   function pickReadableText(hexColor) {
     const clean = String(hexColor || "#111111").replace("#", "");
-    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#f8fafc";
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#f4f1ea";
     const r = parseInt(clean.slice(0, 2), 16) / 255;
     const g = parseInt(clean.slice(2, 4), 16) / 255;
     const b = parseInt(clean.slice(4, 6), 16) / 255;
@@ -542,8 +543,11 @@
     const toLinear = (c) =>
       c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     const L =
-      0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-    return L > 0.42 ? "#141518" : "#f8fafc";
+      0.2126 * toLinear(r) +
+      0.7152 * toLinear(g) +
+      0.722 * 0 +
+      0.0722 * toLinear(b);
+    return L > 0.42 ? "#191816" : "#f4f1ea";
   }
 
   function cleanLyricsText(raw) {
@@ -576,13 +580,64 @@
     return cleaned.join("\n");
   }
 
+  function migrateState(saved) {
+    if (!saved || typeof saved !== "object") {
+      return {
+        ...DEFAULT_STATE,
+        meshColors: [...DEFAULT_STATE.meshColors],
+        spotlightLines: [...DEFAULT_STATE.spotlightLines],
+      };
+    }
+
+    const merged = { ...DEFAULT_STATE, ...saved };
+
+    // Remap retired v2 font IDs
+    merged.fontId = getFontById(merged.fontId).id;
+    merged.template = getTemplateById(merged.template).id;
+    merged.ratio = getRatioById(merged.ratio).id;
+
+    if (!["mesh", "solid", "gradient", "blur"].includes(merged.bgMode)) {
+      merged.bgMode = "mesh";
+    }
+    if (!["top", "center", "bottom"].includes(merged.coverFocus)) {
+      merged.coverFocus = "center";
+    }
+    if (!["none", "brand", "custom"].includes(merged.creditMode)) {
+      merged.creditMode = "brand";
+    }
+
+    const pos = Number(merged.playbackPos);
+    merged.playbackPos = Number.isFinite(pos)
+      ? Math.min(0.95, Math.max(0.05, pos))
+      : 0.37;
+    merged.dualLineMode = Boolean(merged.dualLineMode);
+
+    merged.spotlightLines = Array.isArray(saved.spotlightLines)
+      ? saved.spotlightLines.filter((n) => Number.isInteger(n) && n >= 0)
+      : [];
+
+    if (!Array.isArray(merged.meshColors) || merged.meshColors.length < 4) {
+      merged.meshColors = [
+        merged.bgColor || DEFAULT_STATE.bgColor,
+        merged.bgColor2 || DEFAULT_STATE.bgColor2,
+        merged.bgColor || DEFAULT_STATE.bgColor,
+        merged.bgColor2 || DEFAULT_STATE.bgColor2,
+      ];
+    } else {
+      merged.meshColors = merged.meshColors.slice(0, 4);
+    }
+
+    return merged;
+  }
+
   window.LyricsCard.PRESETS = {
     CONFIG,
     TEMPLATES,
     RATIOS,
     FONTS,
     PALETTES,
-    SAMPLES,
+    QUICK_PICKS,
+    REMIX_RECIPES,
     DEFAULT_STATE,
     createArtworkDataUrl,
     getTemplateById,
@@ -590,5 +645,6 @@
     getFontById,
     pickReadableText,
     cleanLyricsText,
+    migrateState,
   };
 })();
