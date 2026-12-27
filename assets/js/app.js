@@ -1,7 +1,7 @@
 /**
  * ==========================================================================
- * LYRICSCARD — Studio Controller (v2.1)
- * Worker Omni-Search · Fixed Firefox Share/Clipboard · Auto-Save · PWA
+ * LYRICSCARD — Studio Controller (v3.0 — Album-Driven Warm Monochrome)
+ * 30-Step Undo/Redo · Adaptive Accent · Remix Look · Quick-Picks · PWA
  * ==========================================================================
  */
 
@@ -15,20 +15,22 @@
     RATIOS,
     FONTS,
     PALETTES,
-    SAMPLES,
+    QUICK_PICKS,
+    REMIX_RECIPES,
     DEFAULT_STATE,
     getRatioById,
     cleanLyricsText,
+    migrateState,
   } = PRESETS;
 
   const $ = (id) => document.getElementById(id);
 
   const EMPTY_COVER_PLACEHOLDER = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-      <rect width="64" height="64" rx="8" fill="#1b1e24"/>
-      <path d="M26 42V24l15-3v17" stroke="#6c7280" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="23" cy="42" r="4" fill="#6c7280"/>
-      <circle cx="38" cy="38" r="4" fill="#6c7280"/>
+      <rect width="64" height="64" rx="6" fill="#1e1d1b"/>
+      <path d="M26 42V24l15-3v17" stroke="#726d65" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="23" cy="42" r="3.8" fill="#726d65"/>
+      <circle cx="38" cy="38" r="3.8" fill="#726d65"/>
     </svg>`,
   )}`;
 
@@ -48,6 +50,16 @@
     return (...args) => {
       clearTimeout(timer);
       timer = setTimeout(() => fn(...args), ms);
+    };
+  }
+
+  function cloneState(s) {
+    return {
+      ...s,
+      spotlightLines: Array.isArray(s.spotlightLines)
+        ? [...s.spotlightLines]
+        : [],
+      meshColors: Array.isArray(s.meshColors) ? [...s.meshColors] : [],
     };
   }
 
@@ -78,6 +90,13 @@
       tag === "SELECT" ||
       el.isContentEditable
     );
+  }
+
+  function formatTime(totalSec) {
+    const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
   }
 
   function fileToResizedDataUrl(file, maxEdge = 800) {
@@ -120,16 +139,21 @@
   // ------------------------------------------------------------------------
   class LyricsCardApp {
     constructor() {
-      this.state = this.loadState();
+      this.state = migrateState(safeGetJson(CONFIG.stateStorageKey));
       this.workspace = this.loadWorkspaceTheme();
 
       this.coverImg = null;
       this.coverLoadToken = 0;
       this.extractedPalettes = [];
-      this.sampleIndex = 0;
+      this.remixIndex = -1;
       this.renderQueued = false;
       this.exporting = false;
 
+      // 30-step Undo / Redo History
+      this.history = [cloneState(this.state)];
+      this.historyIndex = 0;
+
+      // Omni-Search & Lyrics Picker
       this.searchToken = 0;
       this.searchResults = [];
       this.highlightedIndex = -1;
@@ -146,18 +170,23 @@
       this.buildStaticGrids();
       this.applyWorkspaceTheme();
       this.syncControlsFromState();
+      this.updateStudioAccent();
+      this.updateHistoryButtons();
       this.bindEvents();
       this.setupPwa();
 
       this.loadActiveCover({ autoApplyPalette: false });
 
+      RENDERER.ensureFontLoaded(this.state.fontId).then(() =>
+        this.scheduleRender(),
+      );
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => this.scheduleRender());
       }
     }
 
     // ----------------------------------------------------------------------
-    // 1. PERSISTENCE
+    // 1. PERSISTENCE & UNDO / REDO HISTORY
     // ----------------------------------------------------------------------
     loadWorkspaceTheme() {
       try {
@@ -169,25 +198,71 @@
       }
     }
 
-    loadState() {
-      const saved = safeGetJson(CONFIG.stateStorageKey);
-      if (!saved || typeof saved !== "object") {
-        return {
-          ...DEFAULT_STATE,
-          spotlightLines: [...DEFAULT_STATE.spotlightLines],
-        };
-      }
-      const merged = { ...DEFAULT_STATE, ...saved };
-      merged.spotlightLines = Array.isArray(saved.spotlightLines)
-        ? saved.spotlightLines.filter((n) => Number.isInteger(n) && n >= 0)
-        : [];
-      return merged;
-    }
-
     persistState() {
       if (safeSetJson(CONFIG.stateStorageKey, this.state)) return;
       const slim = { ...this.state, coverSrc: DEFAULT_STATE.coverSrc };
       safeSetJson(CONFIG.stateStorageKey, slim);
+    }
+
+    pushHistory() {
+      const snap = cloneState(this.state);
+      const current = this.history[this.historyIndex];
+      if (current && JSON.stringify(current) === JSON.stringify(snap)) return;
+
+      if (this.historyIndex < this.history.length - 1) {
+        this.history = this.history.slice(0, this.historyIndex + 1);
+      }
+      this.history.push(snap);
+      if (this.history.length > CONFIG.maxHistorySteps) {
+        this.history.shift();
+      }
+      this.historyIndex = this.history.length - 1;
+      this.updateHistoryButtons();
+    }
+
+    updateHistoryButtons() {
+      if (this.dom.undoBtn) this.dom.undoBtn.disabled = this.historyIndex <= 0;
+      if (this.dom.redoBtn)
+        this.dom.redoBtn.disabled =
+          this.historyIndex >= this.history.length - 1;
+    }
+
+    applyHistorySnapshot(targetIndex) {
+      if (targetIndex < 0 || targetIndex >= this.history.length) return;
+      const prevCover = this.state.coverSrc;
+      const prevFont = this.state.fontId;
+
+      this.historyIndex = targetIndex;
+      this.state = cloneState(this.history[targetIndex]);
+
+      this.syncControlsFromState();
+      this.updateHistoryButtons();
+      this.persistState();
+
+      if (this.state.coverSrc !== prevCover) {
+        this.loadActiveCover({ autoApplyPalette: false });
+      } else {
+        this.updateStudioAccent();
+        if (this.state.fontId !== prevFont) {
+          RENDERER.ensureFontLoaded(this.state.fontId).then(() =>
+            this.scheduleRender(),
+          );
+        } else {
+          this.scheduleRender();
+        }
+      }
+    }
+
+    undo() {
+      if (this.historyIndex <= 0) return;
+      this.applyHistorySnapshot(this.historyIndex - 1);
+      this.toast("Undone", 1400);
+    }
+
+    redo() {
+      if (this.historyIndex >= this.history.length - 1) return;
+      this.applyHistorySnapshot(this.historyIndex + 1);
+      this.toast("Redone", 1400);
     }
 
     // ----------------------------------------------------------------------
@@ -205,8 +280,12 @@
         omniClearBtn: $("omniClearBtn"),
         searchDropdown: $("searchDropdown"),
         searchStatusText: $("searchStatusText"),
+        quickPicksWrap: $("quickPicksWrap"),
+        quickPicksList: $("quickPicksList"),
         searchResultsList: $("searchResultsList"),
 
+        undoBtn: $("undoBtn"),
+        redoBtn: $("redoBtn"),
         workspaceThemeBtn: $("workspaceThemeBtn"),
         wsIconSun: $("wsIconSun"),
         wsIconMoon: $("wsIconMoon"),
@@ -242,9 +321,12 @@
         removeCoverBtn: $("removeCoverBtn"),
         coverFileInput: $("coverFileInput"),
         coverUrlInput: $("coverUrlInput"),
+        coverFocusBtns: Array.from(
+          document.querySelectorAll("[data-cover-focus]"),
+        ),
         cleanLyricsBtn: $("cleanLyricsBtn"),
-        sampleCardBtn: $("sampleCardBtn"),
         lyricsInput: $("lyricsInput"),
+        toggleDualLine: $("toggleDualLine"),
         spotlightSection: $("spotlightSection"),
         clearSpotlightBtn: $("clearSpotlightBtn"),
         spotlightList: $("spotlightList"),
@@ -279,6 +361,9 @@
         grainVal: $("grainVal"),
         toggleCover: $("toggleCover"),
         togglePlayerBar: $("togglePlayerBar"),
+        playbackPosField: $("playbackPosField"),
+        playbackPosRange: $("playbackPosRange"),
+        playbackPosVal: $("playbackPosVal"),
         toggleQuotes: $("toggleQuotes"),
         toggleOuterFrame: $("toggleOuterFrame"),
         creditModeBtns: Array.from(
@@ -302,7 +387,7 @@
         cardCanvas: $("cardCanvas"),
         dimBadge: $("dimBadge"),
         stageAutoColorBtn: $("stageAutoColorBtn"),
-        stageShuffleBtn: $("stageShuffleBtn"),
+        stageRemixBtn: $("stageRemixBtn"),
 
         // Modal & Toast
         backdrop: $("backdrop"),
@@ -313,9 +398,20 @@
     }
 
     // ----------------------------------------------------------------------
-    // 3. BUILD DYNAMIC INSPECTOR GRIDS
+    // 3. BUILD DYNAMIC GRIDS & QUICK-PICK TRACK CHIPS
     // ----------------------------------------------------------------------
     buildStaticGrids() {
+      if (this.dom.quickPicksList) {
+        this.dom.quickPicksList.innerHTML = QUICK_PICKS.map(
+          (item, idx) => `
+          <button type="button" class="quick-pick-chip" data-quick-pick="${idx}">
+            <span>${escapeHtml(item.label)}</span>
+            <span class="quick-pick-sub">${escapeHtml(item.sub)}</span>
+          </button>
+        `,
+        ).join("");
+      }
+
       if (this.dom.templateGrid) {
         this.dom.templateGrid.innerHTML = TEMPLATES.map(
           (tpl) => `
@@ -346,7 +442,7 @@
         this.dom.fontGrid.innerHTML = FONTS.map(
           (f) => `
           <button type="button" class="font-card" role="radio" aria-checked="false" data-font="${f.id}">
-            <span class="font-card-sample" style="font-family:${escapeHtml(f.family)}; font-style:${f.italic ? "italic" : "normal"};">${escapeHtml(f.sample)}</span>
+            <span class="font-card-sample" style="font-family:${escapeHtml(f.family)}; font-weight:${f.weight}; font-style:${f.italic ? "italic" : "normal"};">${escapeHtml(f.sample)}</span>
             <span class="font-card-meta">${escapeHtml(f.name)}</span>
           </button>
         `,
@@ -367,14 +463,14 @@
     }
 
     // ----------------------------------------------------------------------
-    // 4. WORKSPACE THEME & CONTROL SYNC
+    // 4. WORKSPACE THEME, ADAPTIVE ALBUM ACCENT & CONTROL SYNC
     // ----------------------------------------------------------------------
     applyWorkspaceTheme() {
       const isLight = this.workspace === "light";
       this.dom.root.setAttribute("data-workspace", isLight ? "light" : "dark");
       this.dom.themeColorMeta?.setAttribute(
         "content",
-        isLight ? "#f4f3ef" : "#0d0e11",
+        isLight ? "#f5f2eb" : "#111110",
       );
 
       if (this.dom.wsIconSun) this.dom.wsIconSun.hidden = isLight;
@@ -383,6 +479,37 @@
       try {
         localStorage.setItem(CONFIG.workspaceStorageKey, this.workspace);
       } catch {}
+    }
+
+    updateStudioAccent() {
+      const seed =
+        (this.state.showCover && this.extractedPalettes[0]?.accentSeed) ||
+        this.state.bgColor ||
+        "#172233";
+
+      const ui = RENDERER.getAdaptiveUiColors(seed);
+      const s = this.dom.root.style;
+      s.setProperty("--album-accent-dark", ui.darkAccent);
+      s.setProperty("--album-accent-dark-rgb", ui.darkAccentRgb);
+      s.setProperty("--album-accent-dark-ink", ui.darkInk);
+      s.setProperty("--album-accent-light", ui.lightAccent);
+      s.setProperty("--album-accent-light-rgb", ui.lightAccentRgb);
+      s.setProperty("--album-accent-light-ink", ui.lightInk);
+      s.setProperty("--album-glow-rgb", ui.glowRgb);
+    }
+
+    syncPlaybackReadout() {
+      if (!this.dom.playbackPosVal) return;
+      const total =
+        Number.isFinite(this.state.durationSec) && this.state.durationSec > 15
+          ? this.state.durationSec
+          : 214;
+      const pos = Math.min(
+        0.95,
+        Math.max(0.05, Number(this.state.playbackPos) || 0.37),
+      );
+      const elapsed = Math.round(total * pos);
+      this.dom.playbackPosVal.textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
     }
 
     syncControlsFromState() {
@@ -394,6 +521,16 @@
       if (this.dom.lyricsInput) this.dom.lyricsInput.value = s.lyrics || "";
       if (this.dom.coverUrlInput)
         this.dom.coverUrlInput.value = s.coverUrl || "";
+      if (this.dom.toggleDualLine)
+        this.dom.toggleDualLine.checked = Boolean(s.dualLineMode);
+
+      this.dom.coverFocusBtns.forEach((btn) => {
+        btn.classList.toggle(
+          "is-active",
+          btn.dataset.coverFocus === s.coverFocus,
+        );
+      });
+
       this.syncCoverThumb();
       this.renderSpotlightList();
 
@@ -458,6 +595,15 @@
         this.dom.toggleCover.checked = Boolean(s.showCover);
       if (this.dom.togglePlayerBar)
         this.dom.togglePlayerBar.checked = Boolean(s.showPlayerBar);
+      if (this.dom.playbackPosField)
+        this.dom.playbackPosField.hidden = !s.showPlayerBar;
+      if (this.dom.playbackPosRange) {
+        this.dom.playbackPosRange.value = String(
+          Math.round((Number(s.playbackPos) || 0.37) * 100),
+        );
+      }
+      this.syncPlaybackReadout();
+
       if (this.dom.toggleQuotes)
         this.dom.toggleQuotes.checked = Boolean(s.showQuotes);
       if (this.dom.toggleOuterFrame)
@@ -529,9 +675,12 @@
     }
 
     // ----------------------------------------------------------------------
-    // 5. COVER IMAGE LOADING & AUTO COLOR EXTRACTION
+    // 5. COVER IMAGE LOADING, 4-COLOR EXTRACTION & REMIX LOOK
     // ----------------------------------------------------------------------
-    async loadActiveCover({ autoApplyPalette = false } = {}) {
+    async loadActiveCover({
+      autoApplyPalette = false,
+      recordHistory = false,
+    } = {}) {
       const token = ++this.coverLoadToken;
       this.syncCoverThumb();
 
@@ -539,7 +688,9 @@
         this.coverImg = null;
         this.extractedPalettes = [];
         this.renderExtractedSwatches();
+        this.updateStudioAccent();
         this.scheduleRender();
+        if (recordHistory) this.pushHistory();
         return;
       }
 
@@ -552,11 +703,16 @@
         this.renderExtractedSwatches();
 
         if (autoApplyPalette && this.extractedPalettes.length) {
-          this.applyPalette(this.extractedPalettes[0]);
+          this.applyPalette(this.extractedPalettes[0], {
+            recordHistory: false,
+          });
+        } else {
+          this.updateStudioAccent();
         }
       } else {
         this.extractedPalettes = [];
         this.renderExtractedSwatches();
+        this.updateStudioAccent();
         if (img && img._tainted) {
           this.toast(
             "Remote cover blocks export — upload, paste (Ctrl+V), or search the track instead.",
@@ -565,6 +721,7 @@
         }
       }
 
+      if (recordHistory) this.pushHistory();
       this.scheduleRender();
     }
 
@@ -580,27 +737,36 @@
 
       this.dom.extractedPaletteBlock.hidden = false;
       this.dom.extractedSwatches.innerHTML = this.extractedPalettes
-        .map(
-          (pal, idx) => `
-          <button
-            type="button"
-            class="swatch-btn"
-            data-extracted-idx="${idx}"
-            title="${escapeHtml(pal.name)}"
-            aria-label="${escapeHtml(pal.name)}"
-            style="background: linear-gradient(135deg, ${pal.bgColor}, ${pal.bgColor2});"
-          ></button>
-        `,
-        )
+        .map((pal, idx) => {
+          const [c0, c1, c2] = pal.meshColors || [
+            pal.bgColor,
+            pal.bgColor2,
+            pal.bgColor,
+          ];
+          return `
+            <button
+              type="button"
+              class="swatch-btn"
+              data-extracted-idx="${idx}"
+              title="${escapeHtml(pal.name)}"
+              aria-label="${escapeHtml(pal.name)}"
+              style="background: linear-gradient(135deg, ${c0}, ${c2 || c1}, ${c1});"
+            ></button>
+          `;
+        })
         .join("");
 
       this.syncActiveSwatches();
     }
 
-    applyPalette(pal) {
+    applyPalette(pal, { recordHistory = true } = {}) {
       if (!pal) return;
       this.state.bgColor = pal.bgColor;
       this.state.bgColor2 = pal.bgColor2;
+      this.state.meshColors =
+        Array.isArray(pal.meshColors) && pal.meshColors.length >= 4
+          ? [...pal.meshColors]
+          : [pal.bgColor, pal.bgColor2, pal.bgColor, pal.bgColor2];
       this.state.textColor = pal.textColor;
 
       if (this.dom.bgColorInput) this.dom.bgColorInput.value = pal.bgColor;
@@ -609,7 +775,52 @@
         this.dom.textColorInput.value = pal.textColor;
 
       this.syncActiveSwatches();
-      this.commitChange();
+      this.updateStudioAccent();
+      this.commitChange({ immediateHistory: recordHistory });
+    }
+
+    remixLook() {
+      this.remixIndex = (this.remixIndex + 1) % REMIX_RECIPES.length;
+      const recipe = REMIX_RECIPES[this.remixIndex];
+      const hasDevanagari = /[\u0900-\u097F]/.test(this.state.lyrics || "");
+
+      this.state.template = recipe.template;
+      this.state.bgMode =
+        recipe.bgMode === "blur" && !this.coverImg ? "mesh" : recipe.bgMode;
+      this.state.fontId =
+        hasDevanagari && recipe.fontId === "mono"
+          ? "devanagari"
+          : recipe.fontId;
+      this.state.align = recipe.align;
+      this.state.showQuotes = recipe.showQuotes;
+      this.state.showPlayerBar = recipe.showPlayerBar;
+      this.state.showOuterFrame = recipe.showOuterFrame;
+
+      const palettePool = this.extractedPalettes.length
+        ? this.extractedPalettes
+        : PALETTES;
+      const pickedPal = palettePool[recipe.paletteSlot % palettePool.length];
+      if (pickedPal) {
+        this.state.bgColor = pickedPal.bgColor;
+        this.state.bgColor2 = pickedPal.bgColor2;
+        this.state.meshColors = Array.isArray(pickedPal.meshColors)
+          ? [...pickedPal.meshColors]
+          : [
+              pickedPal.bgColor,
+              pickedPal.bgColor2,
+              pickedPal.bgColor,
+              pickedPal.bgColor2,
+            ];
+        this.state.textColor = pickedPal.textColor;
+      }
+
+      this.syncControlsFromState();
+      this.updateStudioAccent();
+      this.commitChange({ immediateHistory: true });
+      RENDERER.ensureFontLoaded(this.state.fontId).then(() =>
+        this.scheduleRender(),
+      );
+      this.toast(`Look: ${recipe.name}`, 2000);
     }
 
     async importCoverFile(file) {
@@ -625,7 +836,10 @@
         if (this.dom.coverUrlInput) this.dom.coverUrlInput.value = "";
         if (this.dom.toggleCover) this.dom.toggleCover.checked = true;
 
-        await this.loadActiveCover({ autoApplyPalette: true });
+        await this.loadActiveCover({
+          autoApplyPalette: true,
+          recordHistory: true,
+        });
         this.persistState();
         this.toast("Cover updated & palette matched.");
       } catch {
@@ -634,7 +848,7 @@
     }
 
     // ----------------------------------------------------------------------
-    // 6. OMNI-SEARCH, LINK DROP & LYRICS PICKER
+    // 6. OMNI-SEARCH, QUICK-PICKS & LYRICS PICKER (CLEAN DESELECT FIX)
     // ----------------------------------------------------------------------
     setSearchLoading(loading) {
       if (this.dom.omniSpinner) this.dom.omniSpinner.hidden = !loading;
@@ -644,6 +858,16 @@
       if (!this.dom.searchDropdown) return;
       this.dom.searchDropdown.hidden = false;
       this.dom.omniInput?.setAttribute("aria-expanded", "true");
+    }
+
+    showQuickPicksDropdown() {
+      if (this.dom.searchStatusText)
+        this.dom.searchStatusText.textContent = "Quick picks";
+      if (this.dom.quickPicksWrap) this.dom.quickPicksWrap.hidden = false;
+      if (this.dom.searchResultsList) this.dom.searchResultsList.hidden = true;
+      this.searchResults = [];
+      this.highlightedIndex = -1;
+      this.openSearchDropdown();
     }
 
     closeSearchDropdown() {
@@ -657,8 +881,17 @@
       const query = String(rawInput || "").trim();
       if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = !query;
 
-      if (!query || (query.length < 2 && !/^https?:\/\//i.test(query))) {
-        this.closeSearchDropdown();
+      if (!query) {
+        this.setSearchLoading(false);
+        if (document.activeElement === this.dom.omniInput) {
+          this.showQuickPicksDropdown();
+        } else {
+          this.closeSearchDropdown();
+        }
+        return;
+      }
+
+      if (query.length < 2 && !/^https?:\/\//i.test(query)) {
         this.setSearchLoading(false);
         return;
       }
@@ -678,6 +911,9 @@
         if (res.notice) this.toast(res.notice, 3600);
         return;
       }
+
+      if (this.dom.quickPicksWrap) this.dom.quickPicksWrap.hidden = true;
+      if (this.dom.searchResultsList) this.dom.searchResultsList.hidden = false;
 
       if (this.dom.searchStatusText) {
         this.dom.searchStatusText.textContent = res.statusLabel || "Results";
@@ -735,7 +971,10 @@
       this.syncControlsFromState();
       this.switchTab("content");
 
-      this.loadActiveCover({ autoApplyPalette: Boolean(track.artworkUrl) });
+      await this.loadActiveCover({
+        autoApplyPalette: Boolean(track.artworkUrl),
+        recordHistory: true,
+      });
       this.persistState();
 
       await this.lookupLyricsForCurrentTrack(track.durationSec || null);
@@ -767,21 +1006,21 @@
             res.lines,
             `${res.matchedTrack || song} — tap up to ${CONFIG.maxPickedLines} lines`,
           );
-          this.toast(`Lyrics loaded (${res.source})! Tap lines to add them.`);
+          this.toast(`Lyrics loaded (${res.source}). Tap lines to add them.`);
         } else if (res.instrumental) {
           this.closeLyricsPicker();
           this.toast("This track is instrumental — type a custom quote below.");
         } else {
           this.closeLyricsPicker();
           this.toast(
-            "Not in open lyrics databases — click Web Search or paste lyrics below.",
+            "Not in open lyrics databases — click Web or paste lyrics below.",
             3600,
           );
         }
       } finally {
         if (this.dom.fetchLyricsBtn) {
           this.dom.fetchLyricsBtn.disabled = false;
-          this.dom.fetchLyricsBtn.textContent = "Find Lyrics";
+          this.dom.fetchLyricsBtn.textContent = "Find lyrics";
         }
       }
     }
@@ -823,6 +1062,18 @@
       }
     }
 
+    syncLyricsFromPicker() {
+      const ordered = Array.from(this.pickedIndices)
+        .sort((a, b) => a - b)
+        .map((i) => this.pickerLines[i]);
+
+      this.state.lyrics = ordered.join("\n");
+      this.state.spotlightLines = [];
+      if (this.dom.lyricsInput) this.dom.lyricsInput.value = this.state.lyrics;
+      this.renderSpotlightList();
+      this.commitChange({ immediateHistory: true });
+    }
+
     togglePickedLyricLine(idx) {
       if (!Number.isInteger(idx) || idx < 0 || idx >= this.pickerLines.length)
         return;
@@ -840,22 +1091,11 @@
       }
 
       this.renderLyricsPickerList();
-
-      if (this.pickedIndices.size > 0) {
-        const ordered = Array.from(this.pickedIndices)
-          .sort((a, b) => a - b)
-          .map((i) => this.pickerLines[i]);
-        this.state.lyrics = ordered.join("\n");
-        this.state.spotlightLines = [];
-        if (this.dom.lyricsInput)
-          this.dom.lyricsInput.value = this.state.lyrics;
-        this.renderSpotlightList();
-        this.commitChange();
-      }
+      this.syncLyricsFromPicker();
     }
 
     // ----------------------------------------------------------------------
-    // 7. LINE SPOTLIGHT SELECTOR
+    // 7. HIGHLIGHT LINES SELECTOR
     // ----------------------------------------------------------------------
     getTrimmedParagraphs() {
       const safe = String(this.state.lyrics || "").trim();
@@ -893,9 +1133,7 @@
           const active = spotSet.has(item.idx);
           return `
             <button type="button" class="spotlight-row${active ? " is-spotlit" : ""}" data-spot-idx="${item.idx}" aria-pressed="${active}">
-              <svg class="spotlight-star" width="13" height="13" viewBox="0 0 24 24" fill="${active ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
+              <span class="spotlight-dot" aria-hidden="true"></span>
               <span class="spotlight-text">${escapeHtml(item.text)}</span>
             </button>
           `;
@@ -909,7 +1147,7 @@
       else set.add(paraIdx);
       this.state.spotlightLines = Array.from(set).sort((a, b) => a - b);
       this.renderSpotlightList();
-      this.commitChange();
+      this.commitChange({ immediateHistory: true });
     }
 
     // ----------------------------------------------------------------------
@@ -933,9 +1171,14 @@
       });
     }
 
-    commitChange() {
+    commitChange({ immediateHistory = false } = {}) {
       this.scheduleRender();
       this.debouncedPersist();
+      if (immediateHistory) {
+        this.pushHistory();
+      } else {
+        this.debouncedPushHistory();
+      }
     }
 
     checkExportSafety() {
@@ -996,7 +1239,6 @@
 
       this.exporting = true;
       try {
-        // Pass Promise<Blob> directly so Firefox/Safari preserve transient user activation
         const blobPromise = RENDERER.exportCardBlob(this.state, this.coverImg, {
           forcePng: true,
         }).then((r) => r.blob);
@@ -1006,7 +1248,6 @@
             new ClipboardItem({ "image/png": blobPromise }),
           ]);
         } catch {
-          // Fallback for browsers requiring a resolved Blob
           const resolvedBlob = await blobPromise;
           await navigator.clipboard.write([
             new ClipboardItem({ "image/png": resolvedBlob }),
@@ -1031,7 +1272,6 @@
     async shareCard() {
       if (this.exporting || !this.checkExportSafety()) return;
 
-      // Desktop Firefox & browsers without Web Share API go straight to clipboard PNG copy
       if (
         typeof navigator.share !== "function" ||
         typeof navigator.canShare !== "function"
@@ -1073,7 +1313,7 @@
     }
 
     // ----------------------------------------------------------------------
-    // 9. TABS, SAMPLES, MODALS & TOASTS
+    // 9. TABS, MODALS & TOASTS
     // ----------------------------------------------------------------------
     switchTab(tabId) {
       if (!this.dom.tabPanels[tabId]) return;
@@ -1085,37 +1325,6 @@
       Object.entries(this.dom.tabPanels).forEach(([id, panel]) => {
         if (panel) panel.hidden = id !== tabId;
       });
-    }
-
-    cycleSampleCard() {
-      this.sampleIndex = (this.sampleIndex + 1) % SAMPLES.length;
-      const sample = SAMPLES[this.sampleIndex];
-      this.closeLyricsPicker();
-
-      this.state = {
-        ...this.state,
-        song: sample.song,
-        artist: sample.artist,
-        album: sample.album,
-        durationSec: sample.durationSec || null,
-        lyrics: sample.lyrics,
-        spotlightLines: [...sample.spotlightLines],
-        template: sample.template,
-        bgMode: sample.bgMode,
-        bgColor: sample.bgColor,
-        bgColor2: sample.bgColor2,
-        textColor: sample.textColor,
-        fontId: sample.fontId,
-        align: sample.align,
-        coverSrc: sample.coverSrc,
-        coverUrl: "",
-        showCover: true,
-      };
-
-      this.syncControlsFromState();
-      this.loadActiveCover({ autoApplyPalette: false });
-      this.persistState();
-      this.toast(`Loaded sample: ${sample.song}`);
     }
 
     openModal(modalEl, triggerEl = document.activeElement) {
@@ -1143,7 +1352,7 @@
       if (prev && prev.isConnected) prev.focus({ preventScroll: true });
     }
 
-    toast(message, duration = 2800) {
+    toast(message, duration = 2600) {
       if (!this.dom.toastRegion) return;
       while (this.dom.toastRegion.children.length >= 2) {
         this.dom.toastRegion.firstElementChild.remove();
@@ -1168,7 +1377,9 @@
     // ----------------------------------------------------------------------
     bindEvents() {
       this.debouncedPersist = debounce(() => this.persistState(), 350);
-      const debouncedSearch = debounce((val) => this.runOmniSearch(val), 360);
+      this.debouncedPushHistory = debounce(() => this.pushHistory(), 480);
+
+      const debouncedSearch = debounce((val) => this.runOmniSearch(val), 340);
       const debouncedUrlLoad = debounce((url) => {
         const clean = String(url || "").trim();
         this.state.coverUrl = clean;
@@ -1177,14 +1388,27 @@
           this.state.showCover = true;
           if (this.dom.toggleCover) this.dom.toggleCover.checked = true;
         }
-        this.loadActiveCover({ autoApplyPalette: Boolean(clean) });
+        this.loadActiveCover({
+          autoApplyPalette: Boolean(clean),
+          recordHistory: true,
+        });
         this.persistState();
       }, 450);
 
-      // Omni-Search input & instant link drop
+      // Omni-Search focus -> Quick Picks when empty
+      this.dom.omniInput?.addEventListener("focus", () => {
+        if (!this.dom.omniInput.value.trim()) {
+          this.showQuickPicksDropdown();
+        }
+      });
+
       this.dom.omniInput?.addEventListener("input", (e) => {
         const val = e.target.value;
         if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = !val.trim();
+        if (!val.trim()) {
+          this.showQuickPicksDropdown();
+          return;
+        }
         if (/https?:\/\/[^\s]+/i.test(val)) {
           this.runOmniSearch(val);
         } else {
@@ -1227,7 +1451,17 @@
           this.dom.omniInput.focus();
         }
         this.dom.omniClearBtn.hidden = true;
-        this.closeSearchDropdown();
+        this.showQuickPicksDropdown();
+      });
+
+      this.dom.quickPicksList?.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-quick-pick]");
+        if (!chip) return;
+        const pick = QUICK_PICKS[Number(chip.dataset.quickPick)];
+        if (!pick) return;
+        if (this.dom.omniInput) this.dom.omniInput.value = pick.label;
+        if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = false;
+        this.runOmniSearch(pick.query);
       });
 
       this.dom.searchResultsList?.addEventListener("click", (e) => {
@@ -1244,6 +1478,8 @@
       });
 
       // Topbar buttons
+      this.dom.undoBtn?.addEventListener("click", () => this.undo());
+      this.dom.redoBtn?.addEventListener("click", () => this.redo());
       this.dom.workspaceThemeBtn?.addEventListener("click", () => {
         this.workspace = this.workspace === "light" ? "dark" : "light";
         this.applyWorkspaceTheme();
@@ -1283,6 +1519,19 @@
         this.commitChange();
       });
 
+      this.dom.toggleDualLine?.addEventListener("change", (e) => {
+        this.state.dualLineMode = e.target.checked;
+        this.commitChange({ immediateHistory: true });
+      });
+
+      this.dom.coverFocusBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.state.coverFocus = btn.dataset.coverFocus;
+          this.syncControlsFromState();
+          this.commitChange({ immediateHistory: true });
+        });
+      });
+
       // Lyrics tools
       this.dom.fetchLyricsBtn?.addEventListener("click", () =>
         this.lookupLyricsForCurrentTrack(),
@@ -1301,8 +1550,10 @@
         this.closeLyricsPicker(),
       );
       this.dom.clearPickedLinesBtn?.addEventListener("click", () => {
+        if (!this.pickedIndices.size) return;
         this.pickedIndices.clear();
         this.renderLyricsPickerList();
+        this.syncLyricsFromPicker();
       });
       this.dom.lyricsPickerList?.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-pick-line]");
@@ -1319,18 +1570,14 @@
         this.state.spotlightLines = [];
         if (this.dom.lyricsInput) this.dom.lyricsInput.value = cleaned;
         this.renderSpotlightList();
-        this.commitChange();
-        this.toast("Stripped tags, timestamps & extra spaces.");
+        this.commitChange({ immediateHistory: true });
+        this.toast("Cleaned tags, timestamps & extra spaces.");
       });
 
-      this.dom.sampleCardBtn?.addEventListener("click", () =>
-        this.cycleSampleCard(),
-      );
-      this.dom.stageShuffleBtn?.addEventListener("click", () =>
-        this.cycleSampleCard(),
-      );
+      // Stage quick buttons
+      this.dom.stageRemixBtn?.addEventListener("click", () => this.remixLook());
 
-      // Spotlight punchlines
+      // Highlight lines
       this.dom.spotlightList?.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-spot-idx]");
         if (btn) this.toggleSpotlightLine(Number(btn.dataset.spotIdx));
@@ -1338,7 +1585,7 @@
       this.dom.clearSpotlightBtn?.addEventListener("click", () => {
         this.state.spotlightLines = [];
         this.renderSpotlightList();
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
       });
 
       // Cover artwork controls
@@ -1354,7 +1601,7 @@
         this.state.coverSrc = "";
         this.state.coverUrl = "";
         if (this.dom.coverUrlInput) this.dom.coverUrlInput.value = "";
-        this.loadActiveCover({ autoApplyPalette: false });
+        this.loadActiveCover({ autoApplyPalette: false, recordHistory: true });
         this.persistState();
         this.toast("Cover artwork cleared.");
       });
@@ -1409,14 +1656,14 @@
           this.state.bgMode = "blur";
         }
         this.syncControlsFromState();
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
       });
 
       this.dom.bgModeBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           this.state.bgMode = btn.dataset.bgMode;
           this.syncControlsFromState();
-          this.commitChange();
+          this.commitChange({ immediateHistory: true });
         });
       });
 
@@ -1438,7 +1685,7 @@
         );
         const nextIdx = (curIdx + 1) % this.extractedPalettes.length;
         this.applyPalette(this.extractedPalettes[nextIdx]);
-        this.toast(`Matched: ${this.extractedPalettes[nextIdx].name}`);
+        this.toast(`Matched: ${this.extractedPalettes[nextIdx].name}`, 1800);
       };
       this.dom.autoMatchCoverBtn?.addEventListener("click", autoMatchHandler);
       this.dom.stageAutoColorBtn?.addEventListener("click", autoMatchHandler);
@@ -1450,16 +1697,46 @@
         if (pal) this.applyPalette(pal);
       });
 
+      // Custom colors also update mesh stops so changes show immediately in Mesh mode
       this.dom.bgColorInput?.addEventListener("input", (e) => {
         this.state.bgColor = e.target.value;
+        const stops =
+          Array.isArray(this.state.meshColors) &&
+          this.state.meshColors.length >= 4
+            ? [...this.state.meshColors]
+            : [
+                this.state.bgColor,
+                this.state.bgColor2,
+                this.state.bgColor,
+                this.state.bgColor2,
+              ];
+        stops[0] = this.state.bgColor;
+        stops[2] = this.state.bgColor;
+        this.state.meshColors = stops;
         this.syncActiveSwatches();
+        this.updateStudioAccent();
         this.commitChange();
       });
+
       this.dom.bgColor2Input?.addEventListener("input", (e) => {
         this.state.bgColor2 = e.target.value;
+        const stops =
+          Array.isArray(this.state.meshColors) &&
+          this.state.meshColors.length >= 4
+            ? [...this.state.meshColors]
+            : [
+                this.state.bgColor,
+                this.state.bgColor2,
+                this.state.bgColor,
+                this.state.bgColor2,
+              ];
+        stops[1] = this.state.bgColor2;
+        stops[3] = this.state.bgColor2;
+        this.state.meshColors = stops;
         this.syncActiveSwatches();
         this.commitChange();
       });
+
       this.dom.textColorInput?.addEventListener("input", (e) => {
         this.state.textColor = e.target.value;
         this.commitChange();
@@ -1470,14 +1747,17 @@
         if (!btn) return;
         this.state.fontId = btn.dataset.font;
         this.syncControlsFromState();
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
+        RENDERER.ensureFontLoaded(this.state.fontId).then(() =>
+          this.scheduleRender(),
+        );
       });
 
       this.dom.alignBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           this.state.align = btn.dataset.align;
           this.syncControlsFromState();
-          this.commitChange();
+          this.commitChange({ immediateHistory: true });
         });
       });
 
@@ -1502,7 +1782,7 @@
         if (!btn) return;
         this.state.ratio = getRatioById(btn.dataset.ratio).id;
         this.syncControlsFromState();
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
       });
 
       this.dom.paddingRange?.addEventListener("input", (e) => {
@@ -1532,26 +1812,38 @@
 
       this.dom.toggleCover?.addEventListener("change", (e) => {
         this.state.showCover = e.target.checked;
-        this.commitChange();
+        this.updateStudioAccent();
+        this.commitChange({ immediateHistory: true });
       });
+
       this.dom.togglePlayerBar?.addEventListener("change", (e) => {
         this.state.showPlayerBar = e.target.checked;
+        if (this.dom.playbackPosField)
+          this.dom.playbackPosField.hidden = !this.state.showPlayerBar;
+        this.syncPlaybackReadout();
+        this.commitChange({ immediateHistory: true });
+      });
+
+      this.dom.playbackPosRange?.addEventListener("input", (e) => {
+        this.state.playbackPos = Number(e.target.value) / 100;
+        this.syncPlaybackReadout();
         this.commitChange();
       });
+
       this.dom.toggleQuotes?.addEventListener("change", (e) => {
         this.state.showQuotes = e.target.checked;
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
       });
       this.dom.toggleOuterFrame?.addEventListener("change", (e) => {
         this.state.showOuterFrame = e.target.checked;
-        this.commitChange();
+        this.commitChange({ immediateHistory: true });
       });
 
       this.dom.creditModeBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           this.state.creditMode = btn.dataset.creditMode;
           this.syncControlsFromState();
-          this.commitChange();
+          this.commitChange({ immediateHistory: true });
         });
       });
       this.dom.customCreditInput?.addEventListener("input", (e) => {
@@ -1563,14 +1855,14 @@
         btn.addEventListener("click", () => {
           this.state.exportFormat = btn.dataset.exportFormat;
           this.syncControlsFromState();
-          this.commitChange();
+          this.commitChange({ immediateHistory: true });
         });
       });
       this.dom.exportScaleBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
           this.state.exportScale = Number(btn.dataset.exportScale);
           this.syncControlsFromState();
-          this.commitChange();
+          this.commitChange({ immediateHistory: true });
         });
       });
 
@@ -1578,12 +1870,12 @@
       this.dom.resetCardBtn?.addEventListener("click", () => {
         if (!this.resetArmed) {
           this.resetArmed = true;
-          this.dom.resetCardBtn.textContent = "Click Again to Confirm Reset";
+          this.dom.resetCardBtn.textContent = "Click again to confirm reset";
           clearTimeout(this.resetTimer);
           this.resetTimer = setTimeout(() => {
             this.resetArmed = false;
             if (this.dom.resetCardBtn) {
-              this.dom.resetCardBtn.textContent = "Reset Card to Defaults";
+              this.dom.resetCardBtn.textContent = "Reset card to defaults";
             }
           }, 3200);
           return;
@@ -1591,17 +1883,14 @@
 
         clearTimeout(this.resetTimer);
         this.resetArmed = false;
-        this.dom.resetCardBtn.textContent = "Reset Card to Defaults";
+        this.dom.resetCardBtn.textContent = "Reset card to defaults";
         this.closeLyricsPicker();
 
-        this.state = {
-          ...DEFAULT_STATE,
-          spotlightLines: [...DEFAULT_STATE.spotlightLines],
-        };
+        this.state = cloneState(DEFAULT_STATE);
         if (this.dom.omniInput) this.dom.omniInput.value = "";
         if (this.dom.omniClearBtn) this.dom.omniClearBtn.hidden = true;
         this.syncControlsFromState();
-        this.loadActiveCover({ autoApplyPalette: false });
+        this.loadActiveCover({ autoApplyPalette: false, recordHistory: true });
         this.persistState();
         this.toast("Card reset to defaults.");
       });
@@ -1612,7 +1901,7 @@
         btn.addEventListener("click", () => this.closeModal());
       });
 
-      // Safe keyboard shortcuts
+      // Keyboard shortcuts (safe around text editing)
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           if (this.activeModal) {
@@ -1627,15 +1916,31 @@
         }
 
         const mod = e.ctrlKey || e.metaKey;
-        if (mod && e.key.toLowerCase() === "s") {
+        const keyLower = e.key.toLowerCase();
+
+        if (mod && keyLower === "s") {
           e.preventDefault();
           this.downloadCard();
           return;
         }
-        if (mod && e.shiftKey && e.key.toLowerCase() === "c") {
+        if (mod && e.shiftKey && keyLower === "c") {
           e.preventDefault();
           this.copyCardToClipboard();
           return;
+        }
+
+        // Studio Undo / Redo when not actively editing a text field
+        if (mod && !isEditableTarget(e.target) && !this.activeModal) {
+          if (keyLower === "z" && !e.shiftKey) {
+            e.preventDefault();
+            this.undo();
+            return;
+          }
+          if ((keyLower === "z" && e.shiftKey) || keyLower === "y") {
+            e.preventDefault();
+            this.redo();
+            return;
+          }
         }
 
         if (isEditableTarget(e.target) || this.activeModal || mod || e.altKey)
